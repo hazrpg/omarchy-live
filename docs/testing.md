@@ -140,10 +140,15 @@ Live-only boot-menu overrides under `configs-live/`; the stock boot configs are 
 | --- | --- |
 | `boot-menu.png` | GRUB menu: Omarchy Live — Desktop (default), Omarchy Installer, installer-speech |
 | `live-desktop.png` | the desktop entry boots to the Omarchy desktop |
-| `installer-tty1-dead.png` | the installer-mode bug: `getty@tty1` inactive, no configurator |
+| `installer-welcome.png` | the installer entry boots to the stock installer welcome |
+| `installer-tty1-dead.png` | the first installer bug: `getty@tty1` inactive, no configurator |
 
 - **Desktop entry** (`omarchy.mode=desktop`, default): boots to the Omarchy desktop — validated in QEMU.
-- **Installer entry** (`omarchy.mode=installer`): the first attempt gave a black screen. Guest diagnosis showed `getty@tty1.service` was `inactive (dead)`, so `/root/.automated_script.sh` never ran. Root cause: `sddm.service` declares `Conflicts=getty@tty1.service` and is pulled into `graphical.target` through its `display-manager` alias — conditioning SDDM out of the installer entry still stopped tty1. Fix: start SDDM from a desktop-only unit (`omarchy-live-session.service`) and drop the `display-manager` alias that the upstream config group recreates (`enable-services.sh` runs `systemctl enable sddm.service`). Re-validation on the rebuilt ISO.
+- **Installer entry** (`omarchy.mode=installer`): validated in QEMU — boots to the stock installer welcome ("Press Return to Start Install"). Three bugs were found and fixed getting here:
+  1. `sddm.service` declares `Conflicts=getty@tty1.service` and is pulled into `graphical.target` via its `display-manager` alias, so conditioning SDDM out of the installer entry still stopped `getty@tty1` — the installer entrypoint never ran.
+  2. Our config group runs upstream `enable-services.sh`, which does `systemctl enable sddm.service` and recreated that alias. Fixed by starting SDDM from a desktop-only unit (`omarchy-live-session.service`) and deleting the alias after the config group runs.
+  3. The in-session launcher checked `/root/.automated_script.sh` before escalating; `/root` is 0750, so the `live` user saw it as missing. Fixed by checking as root.
+- **Install-from-live launcher**: implemented; re-validating the fixed launcher on the rebuilt ISO.
 
 ### Diagnosing a live guest under QEMU
 

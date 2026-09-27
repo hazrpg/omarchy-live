@@ -45,11 +45,11 @@ when **validated** (built/booted/measured), not when merely coded.
 
 - [x] `omarchy.mode=desktop|installer` wired through GRUB (UEFI) and syslinux (BIOS); efiboot entries kept in sync
 - [x] Live-only boot-menu overrides under `configs-live/`; stock boot configs stay byte-identical to upstream
-- [x] SDDM conditioned out on `omarchy.mode=installer` so the wizard owns the console
-- [x] Install-from-live launcher (`omarchy-live-install` + `.desktop`) reusing the stock installer path end to end
-- [ ] Build the Phase 2 live ISO and boot-test both menu entries in QEMU (build running)
+- [x] Both menu entries validated in QEMU: desktop → Omarchy desktop; installer → stock installer welcome
+- [x] SDDM started from a desktop-only unit (`omarchy-live-session.service`) so installer mode keeps tty1 — three QEMU-found bugs fixed: SDDM `Conflicts=getty@tty1`, `enable-services.sh` re-enabling SDDM via the `display-manager` alias, and the launcher's `/root` (0750) check running before sudo
+- [ ] Install-from-live launcher end-to-end (starts the stock installer in a terminal; re-validating on the rebuilt ISO)
 - [ ] Installer-mode regression: `./bin/omarchy-iso-test` passes on the live-fork build
-- [ ] Install-target guard (refuse the boot medium) + post-install reboot choice (Phase 2 follow-up)
+- [ ] Install-target guard (refuse the boot medium) + post-install reboot choice
 
 ## Next up (from PLAN.md)
 
