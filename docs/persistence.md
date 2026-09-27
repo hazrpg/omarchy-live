@@ -2,7 +2,7 @@
 
 Support for keeping changes across reboots, in three modes, chosen **at ISO build time** (per the project decisions in `PLAN.md`). Ephemeral is always the baseline.
 
-> Status: **partition mode implemented 2026-09-27** (build flag, discovery hook, boot entry); QEMU validation in progress. Ventoy remains design-only. Phase 3 owns this document.
+> Status: **partition mode implemented and validated in QEMU 2026-09-27** (build flag, discovery hook, boot entry, marker survives reboot). Ventoy remains design-only. Phase 3 owns this document.
 
 ## Modes
 
@@ -52,6 +52,18 @@ ISO-version awareness comes from `<isolabel>` in the path: a different ISO label
 ### Discovery
 
 By filesystem label (not device path): labels survive re-plugging, Ventoy mapping, and multiple USB ports. `meta.json` records the ISO version so behaviour on mismatch can be defined instead of surprising users.
+
+### Validated (QEMU, 2026-09-27)
+
+Built `omarchy-2026.09.27-x86_64-quattro-live-partition.iso` (8.0 GB) and booted it three times in QEMU with a second ext4 disk labelled `OMARCHY-PERSIST` attached:
+
+| Boot | Entry | `findmnt /run/archiso/cowspace` | marker (`/home/live/omarchy-persist-test`) |
+| --- | --- | --- | --- |
+| 1 | Desktop (persistent) | `/dev/vda` **ext4** | created |
+| 2 | Desktop (persistent) | `/dev/vda` **ext4** | **survived the reboot** |
+| 3 | Desktop (ephemeral) | `cowspace` **tmpfs** | absent (correctly isolated) |
+
+`/dev/disk/by-label/OMARCHY-PERSIST` resolved to the second disk on the persistent boots, and the discovery hook never dropped to an initramfs shell. Full recipe and evidence frames in [docs/testing.md](testing.md#phase-3--partition-persistence-2026-09-27).
 
 ## Ventoy mode
 

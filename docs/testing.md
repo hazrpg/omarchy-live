@@ -161,6 +161,32 @@ Live-only boot-menu overrides under `configs-live/`; the stock boot configs are 
 
 QMP `send-key` takes QEMU qcodes (`ctrl`/`alt`, **not** `ctrl_l`; `spc` for space; `ret`; `down`; `meta_l`), and text is typed one qcode at a time.
 
+## Phase 3 — partition persistence (2026-09-27)
+
+`omarchy-2026.09.27-x86_64-quattro-live-partition.iso` (8.0 GB; built with `--persistence=partition`). Mechanism: the initramfs `omarchy-persist` hook resolves `LABEL=OMARCHY-PERSIST` and points archiso's `cow_device` at it when the entry passes `omarchy.persist=auto` (see [docs/persistence.md](persistence.md)).
+
+Static build checks (ISO contents):
+
+| Check | Result |
+| --- | --- |
+| GRUB `live-persistent` entry | present, `omarchy.mode=desktop omarchy.persist=auto` at menu position 4 |
+| syslinux `livepersist` label | present, same kernel params |
+| initramfs `hooks/omarchy-persist` | present (`lsinitcpio`; the image is a multi-part cpio, so a plain `cpio -it` misses it) |
+
+QEMU matrix — three boots with a 6 GB ext4 disk (`LABEL=OMARCHY-PERSIST`) attached as a second `virtio-blk` device:
+
+| Boot | Entry selected | `findmnt /run/archiso/cowspace` | marker `/home/live/omarchy-persist-test` |
+| --- | --- | --- | --- |
+| A | Desktop (persistent) | `/dev/vda` **ext4**, `rw,relatime` | created |
+| B | Desktop (persistent) | `/dev/vda` **ext4**, `rw,relatime` | **survives the reboot** (`-rw-r--r-- … 11:06`) |
+| C | Desktop (ephemeral) | `cowspace` **tmpfs**, `size=262144k` | absent — correctly isolated |
+
+`ls /dev/disk/by-label` showed `OMARCHY-PERSIST -> ../../vda` on the persistent boots. The hook found the label on both persistent boots and never dropped to an initramfs shell; the ephemeral entry stayed RAM-backed and did not see the persisted marker.
+
+Evidence in [`docs/images/phase3/`](images/phase3/): `persistent-overlay-on-device.png`, `persistent-by-label.png`, `persistent-marker-survives.png`, `ephemeral-tmpfs.png`, `ephemeral-marker-absent.png`.
+
+Test recipe (`/tmp`; not committed): headless QEMU (UEFI OVMF, q35, KVM, `-vga std`, `-display none` + QMP), second disk `qemu-img create -f raw persist.img 6G && mkfs.ext4 -L OMARCHY-PERSIST persist.img`, `send-key` sequences to pick the menu entry, then screendumps of `findmnt`/`ls`. **Send menu keys only after the GRUB menu appears** (~9 s): keys sent before it are ignored and the default (ephemeral) entry boots — the first matrix run failed exactly this way. Text was extracted from the frames with `tesseract` inside the Arch container (no host `tesseract`).
+
 ## Boot matrix (per release candidate)
 
 | Axis | Values | Notes |

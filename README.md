@@ -36,14 +36,14 @@ Persistence is a **build-time choice** (ephemeral / partition / Ventoy), so you 
 
 ## Status
 
-🚧 **Pre-implementation.** This repo currently contains the plan and design docs. No ISO has been built from this fork yet.
+Building and working: Phases 0–2 are validated in QEMU, and Phase 3 partition persistence is validated in QEMU. No public release yet.
 
 | Phase | Description | Status |
 | --- | --- | --- |
-| 0 | Baseline: fork upstream, build the stock ISO locally, verify in QEMU | ⏳ planned |
-| 1 | Spike: boot the Omarchy desktop from the live root | ⏳ planned |
-| 2 | Boot modes: desktop / installer / install-from-live menu | ⏳ planned |
-| 3 | Persistence: ephemeral / partition / Ventoy | ⏳ planned |
+| 0 | Baseline: fork upstream, build the stock ISO locally, verify in QEMU | ✅ 2026-09-27 |
+| 1 | Spike: boot the Omarchy desktop from the live root | ✅ 2026-09-27 |
+| 2 | Boot modes: desktop / installer / install-from-live menu | ✅ core 2026-09-27 (guard + installer regression pending) |
+| 3 | Persistence: ephemeral / partition / Ventoy | 🚧 partition ✅ in QEMU 2026-09-27; Ventoy pending |
 | 4 | CI: GitHub Actions build workflow + release tooling | ⏳ planned |
 | 5 | Hardening: hardware matrix, docs, branding | ⏳ planned |
 | 6 | Stretch: aarch64, encrypted persistence, more | ⏳ future |

@@ -41,7 +41,7 @@ when **validated** (built/booted/measured), not when merely coded.
 - [x] `PLAN.md` Phase 1 acceptance + milestone M2 marked met
 - [x] Build provenance: `builder/build-iso.sh` now writes `/usr/share/omarchy-iso/build-info` on every build (ref, mirror, live flag, package names, archiso commit)
 
-## Current focus: Phase 2 — boot modes & menu
+## Phase 2 — boot modes & menu
 
 - [x] `omarchy.mode=desktop|installer` wired through GRUB (UEFI) and syslinux (BIOS); efiboot entries kept in sync
 - [x] Live-only boot-menu overrides under `configs-live/`; stock boot configs stay byte-identical to upstream
@@ -51,9 +51,21 @@ when **validated** (built/booted/measured), not when merely coded.
 - [ ] Installer-mode regression: `./bin/omarchy-iso-test` passes on the live-fork build
 - [ ] Install-target guard (refuse the boot medium) + post-install reboot choice
 
+## Phase 3 — persistence
+
+- [x] `--persistence=none|partition|ventoy` build flag (default `none`); persistent boot entries + initramfs support only present on enabled builds
+- [x] Partition mode: `omarchy-persist` initramfs hook resolves `LABEL=OMARCHY-PERSIST` → archiso `cow_device`; GRUB + syslinux persistent entries; `bin/omarchy-live-usb-persist` helper to add the partition after flashing
+- [x] Partition ISO built (`…-live-partition.iso`, 8.0 GB) and **validated in QEMU 2026-09-27**: overlay lands on the ext4 persist disk (`/dev/vda`), marker survives a reboot, and the ephemeral entry stays on tmpfs and never sees it (evidence `docs/images/phase3/`; recipe in `docs/testing.md`)
+- [x] Build-time static checks: persistent entry in GRUB + syslinux and `hooks/omarchy-persist` in the initramfs
+- [ ] Ventoy mode: ISO-as-file boot + persistence discovery validated on real USB (design only so far)
+- [ ] File-based persistence on exFAT (`/omarchy-persist.img`) discovery path
+- [ ] Real-hardware persistence check (`bin/omarchy-live-usb-persist` on a physical stick)
+- [ ] Reset/security docs for users (plaintext upper; delete `persistent_<isolabel>/`) — mechanism documented in `docs/persistence.md`, user docs in Phase 5
+
 ## Next up (from PLAN.md)
 
-- [ ] Phase 3: persistence build flag (`--persistence=partition|ventoy`) + validation
+- [ ] Phase 2 leftovers: install-target guard, post-install reboot choice, `omarchy-iso-test` installer regression
+- [ ] Phase 3 leftovers: Ventoy mode, exFAT file-based discovery, real-hardware persistence
 - [ ] Phase 4: GitHub Actions ISO build workflow
 - [ ] Phase 5: hardware matrix, stock-vs-T2 kernel decision, size/branding pass, user docs
 

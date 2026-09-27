@@ -14,6 +14,8 @@ Phase 1 (live desktop) is **proven as of 2026-09-27**: the live ISO boots in QEM
 
 Phase 2 (boot modes & menu) is **validated in QEMU (2026-09-27)**: the live-only boot menu boots either to the Omarchy desktop or to the stock installer, and `omarchy-live-install` starts the installer from the running session. Stock boot configs stay byte-identical to upstream. SDDM is started by a desktop-only unit (`omarchy-live-session.service`) so installer mode keeps `getty@tty1`. Remaining Phase 2 items: install-target guard, post-install reboot choice, and the `omarchy-iso-test` installer regression — see `TODO.md` and tick items only when validated.
 
+Phase 3 partition persistence is **validated in QEMU (2026-09-27)**: `--persistence=partition` builds add a persistent GRUB/syslinux entry, and the `omarchy-persist` initramfs hook resolves `LABEL=OMARCHY-PERSIST` so archiso's overlay lands on that ext4 device — a marker file survives reboot, while the plain entry stays RAM-backed (tmpfs) and never sees it. Evidence in `docs/images/phase3/`; mechanism in `docs/persistence.md`. Ventoy mode is still design-only.
+
 - Release channel: builds use `OMARCHY_MIRROR=stable` = the published Omarchy release (4.0.4 as of 2026-09-27); builder code tracks `upstream/quattro` tip. Rationale in `docs/upstream-research.md` → "Release vs nightly".
 - Build artifacts on this dev host land in `$HOME/omarchy-build/out/`; heavy dirs live alongside (`cache/`, `work/`). Logs for the current run: `/tmp/opencode/omarchy-build-*.log`.
 - Planning documents: `PLAN.md`, `TODO.md`, `docs/*.md` — keep them truthful and up to date as work lands. `TODO.md` is the working checklist; tick items only when validated.

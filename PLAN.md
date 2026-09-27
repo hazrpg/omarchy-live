@@ -121,13 +121,13 @@ Tasks:
 **Goal:** ephemeral by default; build-time selection enables persistence.
 
 Tasks:
-- [ ] `--persistence=none|partition|ventoy` build flag; boot entries and initramfs/systemd support only present on enabled builds.
-- [ ] Partition mode: labelled persistence partition (`OMARCHY-PERSIST`) or file-hosted ext4; overlay upper/work on it; helper to add the partition after flashing.
+- [x] `--persistence=none|partition|ventoy` build flag; boot entries and initramfs/systemd support only present on enabled builds.
+- [x] Partition mode: labelled persistence partition (`OMARCHY-PERSIST`) or file-hosted ext4; overlay upper/work on it; helper to add the partition after flashing. **Validated in QEMU 2026-09-27** (marker survives reboot; ephemeral entry isolated on tmpfs).
 - [ ] Ventoy mode: validate running as ISO-on-Ventoy and using a Ventoy-exposed persistence device; document exactly what works.
-- [ ] Persistence tests: marker file survives reboot; absent on ephemeral builds; ISO-version change behaviour documented.
-- [ ] Security note: persistence is unencrypted by default (stretch: LUKS-backed).
+- [x] Persistence tests: marker file survives reboot; absent on ephemeral builds; ISO-version change behaviour documented. (QEMU; real-hardware pending.)
+- [x] Security note: persistence is unencrypted by default (stretch: LUKS-backed).
 
-**Acceptance:** a file written in a persistent session reappears after reboot; ephemeral build drops it; both verified in QEMU; Ventoy path verified on real USB.
+**Acceptance:** a file written in a persistent session reappears after reboot; ephemeral build drops it; both verified in QEMU ✅ (2026-09-27); Ventoy path verified on real USB ⏳.
 
 ### Phase 4 — CI & release tooling
 
@@ -193,8 +193,8 @@ Tasks:
 | M0 | Docs scaffolding complete (this repo) | — | ✅ |
 | M1 | Stock ISO builds + boots locally | 0 | ✅ 2026-09-27 |
 | M2 | Live desktop boots in QEMU | 1 | ✅ 2026-09-27 |
-| M3 | Three boot paths on one ISO | 2 | ⏳ |
-| M4 | Persistence (partition + Ventoy) validated | 3 | ⏳ |
+| M3 | Three boot paths on one ISO | 2 | ✅ 2026-09-27 |
+| M4 | Persistence (partition + Ventoy) validated | 3 | ⏳ partition ✅ 2026-09-27; Ventoy pending |
 | M5 | CI builds a live ISO artifact | 4 | ⏳ |
 | M6 | First public test ISO (unofficial release post) | 5 | ⏳ |
 
@@ -202,4 +202,5 @@ Tasks:
 
 1. ✅ Phase 0 complete (2026-09-27): fork established, build storage solved, stock ISO built (6.21 GB, 8m25s) and boot-verified in QEMU (greeter → configurator); unit suite green via the Arch-container runner. Measurements in `docs/testing.md`.
 2. ✅ Phase 1 complete (2026-09-27): the live ISO boots in QEMU to the Omarchy desktop; close-out decisions recorded in `TODO.md` Step 4. Evidence in `docs/images/phase1/`.
-3. **Phase 2 in progress:** `omarchy.mode` boot menu (live-only overrides) and the install-from-live launcher are implemented; a Phase 2 live ISO is building for QEMU validation of the desktop and installer entries. Follow-ups: install-target guard, post-install reboot choice, `omarchy-iso-test` regression.
+3. ✅ Phase 2 core complete (2026-09-27): `omarchy.mode` boot menu (live-only overrides) and the install-from-live launcher are validated in QEMU; all three boot paths work. Follow-ups: install-target guard, post-install reboot choice, `omarchy-iso-test` regression.
+4. ✅ Phase 3 partition mode complete (2026-09-27): persistent entry lands the overlay on the labelled ext4 disk, marker survives reboot, ephemeral entry stays on tmpfs. Evidence in `docs/images/phase3/`. Remaining: Ventoy mode + real-hardware persistence check.
