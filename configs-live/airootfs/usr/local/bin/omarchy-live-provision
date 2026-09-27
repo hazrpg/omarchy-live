@@ -1,0 +1,42 @@
+#!/bin/sh
+# Build-time provisioning for the Omarchy Live desktop.
+#
+# Runs inside the pacstrap airootfs during the ISO build (see
+# zzz-live-provision.hook); everything it changes is baked into the squashfs.
+# This is the Phase 1 spike: it creates a usable live user and a minimal
+# Hyprland session so the ISO can boot to a graphical desktop. The full
+# Omarchy user provisioning (runtime configs, shell, agent setup) lands in
+# later Phase 1 work.
+set -eu
+
+# 1) The live user: passwordless, member of the usual groups, no password
+#    (SDDM autologins; sudo must not prompt in an ephemeral session).
+if ! id live >/dev/null 2>&1; then
+  useradd -m -G wheel,audio,video,render,input,storage,lp,optical,rfkill,network,power -s /bin/bash live
+fi
+passwd -d live
+
+install -d -m 0755 /etc/sudoers.d
+printf 'live ALL=(ALL:ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/90-live
+chmod 0440 /etc/sudoers.d/90-live
+
+# 2) Services the session needs (systemd is not running here, so enable with
+#    symlinks the same way `systemctl enable` would).
+install -d -m 0755 /etc/systemd/system/multi-user.target.wants
+ln -sf /usr/lib/systemd/system/NetworkManager.service /etc/systemd/system/multi-user.target.wants/NetworkManager.service
+
+# 3) Desktop builds boot to the desktop, so the installer entrypoint must not
+#    run on tty1. Phase 2 replaces this removal with a mode dispatcher that
+#    still offers the installer from the boot menu and the desktop.
+rm -f /root/.automated_script.sh
+
+# 4) Minimal session for the spike: open a terminal so the session is visibly
+#    alive on screen. Real Omarchy config seeding replaces this next.
+install -d -m 0755 -o live -g live /home/live/.config/hypr
+cat > /home/live/.config/hypr/hyprland.conf <<'EOF'
+# Omarchy Live spike: proof that the session comes up.
+exec-once = foot
+EOF
+chown -R live:live /home/live
+
+true

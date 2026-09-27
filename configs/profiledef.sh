@@ -5,6 +5,12 @@ iso_name="omarchy"
 iso_label="OMARCHY_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"
 iso_publisher="Omarchy <https://omarchy.org>"
 iso_application="Omarchy Installer"
+# Omarchy Live builds are a desktop edition of the medium, not the installer,
+# and must always read as the unofficial community project they are.
+if [[ ${OMARCHY_ISO_LIVE:-0} == 1 ]]; then
+  iso_application="Omarchy Live (unofficial)"
+  iso_publisher="Omarchy Live (unofficial community project)"
+fi
 iso_version="$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d)"
 install_dir="arch"
 buildmodes=('iso')

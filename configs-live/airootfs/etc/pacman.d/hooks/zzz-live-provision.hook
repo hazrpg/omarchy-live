@@ -1,0 +1,21 @@
+# remove from airootfs!
+#
+# Provisions the live user and desktop session once the package transaction
+# that installs omarchy-settings completes. Runs inside the airootfs during
+# the ISO build; the "remove from airootfs" magic string makes
+# zzzz99-remove-custom-hooks-from-airootfs.hook delete this file before the
+# squashfs is built, so no runtime hook remains on the live medium.
+
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = omarchy-settings
+
+[Action]
+Description = Provisioning the Omarchy Live desktop...
+When = PostTransaction
+Depends = coreutils
+Depends = shadow
+Depends = omarchy-settings
+Exec = /bin/sh /usr/local/bin/omarchy-live-provision

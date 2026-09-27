@@ -187,6 +187,30 @@ if [[ ! -f $setup_form ]]; then
 fi
 cp "$setup_form" "$build_cache_dir/airootfs/usr/share/omarchy-iso/setup-form.sh"
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Omarchy Live: put the desktop in the live root (Phase 1 spike).
+#
+# The stock ISO ships only the installer in the live root and keeps the
+# desktop in the offline mirror. The live variant installs the same package
+# set an installed Omarchy gets (omarchy-base.packages; the kernel, bootloader
+# and driver specifics stay in omarchy-other.packages and are not needed on
+# live media) directly into the live root, plus a small airootfs overlay
+# (/configs-live) that creates the live user, enables SDDM autologin and runs
+# build-time provisioning.
+# ─────────────────────────────────────────────────────────────────────────────
+if [[ ${OMARCHY_ISO_LIVE:-0} == 1 ]]; then
+  echo "Omarchy Live: adding the desktop to the live root."
+  grep -hv '^#\|^$' "${base_pkg_lists[0]}" >>"$build_cache_dir/packages.x86_64"
+  sort -u -o "$build_cache_dir/packages.x86_64" "$build_cache_dir/packages.x86_64"
+
+  if [[ -d /configs-live ]]; then
+    cp -r /configs-live/* "$build_cache_dir/"
+  else
+    echo "ERROR: OMARCHY_ISO_LIVE=1 but /configs-live is not mounted" >&2
+    exit 1
+  fi
+fi
+
 # Collect every package we want available in the offline mirror.
 declare -a all_packages
 mapfile -t all_packages < <(

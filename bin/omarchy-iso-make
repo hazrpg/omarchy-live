@@ -6,6 +6,7 @@ NO_CACHE=""
 KEEP_PKG_CACHE=""
 LOCAL_OMARCHY_PATH=""
 LOCAL_PKGS_PATH=""
+LIVE=""
 while [[ $# -gt 0 ]]; do
   case $1 in
   --no-cache)
@@ -14,6 +15,10 @@ while [[ $# -gt 0 ]]; do
     ;;
   --keep-pkg-cache)
     KEEP_PKG_CACHE=1
+    shift
+    ;;
+  --live)
+    LIVE=1
     shift
     ;;
   --no-boot-offer)
@@ -55,9 +60,9 @@ while [[ $# -gt 0 ]]; do
     OMARCHY_MIRROR=rc
     shift
     ;;
-  *)
+  * )
     echo "Unknown option: $1"
-    echo "Usage: $0 [--no-cache] [--keep-pkg-cache] [--no-boot-offer] [--debug] [--edge] [--dev|--rc] [--local-source <omarchy-checkout> <pkgs-checkout>]"
+    echo "Usage: $0 [--no-cache] [--keep-pkg-cache] [--no-boot-offer] [--debug] [--live] [--edge] [--dev|--rc] [--local-source <omarchy-checkout> <pkgs-checkout>]"
     exit 1
     ;;
   esac
@@ -158,6 +163,7 @@ DOCKER_ARGS=(
   --privileged
   -e "OMARCHY_ISO_REF=$OMARCHY_ISO_REF"
   -e "OMARCHY_MIRROR=$OMARCHY_MIRROR"
+  -e "OMARCHY_ISO_LIVE=${LIVE:-0}"
   -e "OMARCHY_INSTALL_DEBUG=${OMARCHY_INSTALL_DEBUG:-}"
   -e "HOST_UID=$(id -u)"
   -e "HOST_GID=$(id -g)"
@@ -167,6 +173,11 @@ DOCKER_ARGS=(
   -v "$BUILD_ROOT/builder:/builder:ro"
   -v "$BUILD_ROOT/configs:/configs:ro"
 )
+
+# Live-build airootfs overlay (Omarchy Live addition).
+if [[ -d "$BUILD_ROOT/configs-live" ]]; then
+  DOCKER_ARGS+=(-v "$BUILD_ROOT/configs-live:/configs-live:ro")
+fi
 
 if [[ -n $LOCAL_OMARCHY_PATH ]]; then
   DOCKER_ARGS+=(
@@ -215,7 +226,9 @@ else
 fi
 
 latest_iso=$(\ls -t "$BUILD_RELEASE_PATH"/*.iso | head -n1)
-iso_ref="${latest_iso%.*}-$OMARCHY_ISO_REF.iso"
+iso_suffix="$OMARCHY_ISO_REF"
+[[ -n $LIVE ]] && iso_suffix="$iso_suffix-live"
+iso_ref="${latest_iso%.*}-$iso_suffix.iso"
 mv -f "$latest_iso" "$iso_ref"
 
 if [[ -z "${NO_BOOT_OFFER:-}" ]]; then
