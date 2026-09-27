@@ -7,17 +7,20 @@
 # orchestrator are identical. The only difference is where it runs: the desktop
 # terminal on any tty, which that script learns from OMARCHY_LIVE_INSTALL=1.
 #
+# /root is mode 0750, so the live user cannot even stat the entry point; the
+# escalation happens before any check.
+#
 # Usage (from a foot terminal in the live session):
 #   omarchy-live-install
 set -euo pipefail
 
 entry=/root/.automated_script.sh
-[[ -x $entry ]] || { echo "omarchy-live-install: $entry is missing" >&2; exit 1; }
 
 if [[ $EUID -ne 0 ]]; then
   echo "Installing Omarchy needs root; re-running with sudo..."
   exec sudo /bin/bash -c 'export OMARCHY_LIVE_INSTALL=1; exec /root/.automated_script.sh'
 fi
 
+[[ -x $entry ]] || { echo "omarchy-live-install: $entry is missing" >&2; exit 1; }
 export OMARCHY_LIVE_INSTALL=1
 exec "$entry"
