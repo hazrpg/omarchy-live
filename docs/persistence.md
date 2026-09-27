@@ -2,7 +2,7 @@
 
 Support for keeping changes across reboots, in three modes, chosen **at ISO build time** (per the project decisions in `PLAN.md`). Ephemeral is always the baseline.
 
-> Status: design. Nothing here is implemented or validated yet. Phase 3 owns this document.
+> Status: **partition mode implemented 2026-09-27** (build flag, discovery hook, boot entry); QEMU validation in progress. Ventoy remains design-only. Phase 3 owns this document.
 
 ## Modes
 
@@ -16,14 +16,15 @@ The build flag controls (a) whether persistent boot entries exist, (b) whether t
 
 ## Mechanism
 
-archiso gives us a read-only squashfs root plus a writable **overlayfs** whose `upperdir`/`workdir` default to tmpfs (`cow_spacesize=` can cap it). Persistence = point `upperdir`/`workdir` at a real filesystem on the stick instead.
+archiso gives us a read-only squashfs root plus a writable **overlayfs**. By default its `upperdir`/`workdir` live on tmpfs (`cow_spacesize=` caps it). Persistence = put them on a real filesystem instead.
 
-Two implementation routes (pick in Phase 3, possibly both):
+**archiso already supports this.** Its `archiso` initcpio hook accepts `cow_device`/`cow_label`: when set, it mounts the device at `/run/archiso/cowspace` and points the overlay at `<device>/${cow_directory}` (default `persistent_<isolabel>/<arch>`). We build on that rather than writing overlay plumbing:
 
-1. **Initramfs hook** (custom `mkinitcpio-archiso` hook or extension): runs before root switch; locates the persistence device by label/UUID, mounts it, prepares `upper/` + `work/`, and configures the overlay accordingly. Pros: earliest possible, kernel-level correctness; Cons: initramfs plumbing, harder to debug.
-2. **Late remount via systemd unit** in the live root: discovers the device, mounts it, and re-executes the root switch to an overlay backed by it (or uses an early-boot unit before any writes accumulate). Pros: easier to iterate, shell tooling available; Cons: ordering is delicate — writable root is already live.
+- `configs-live-persist/airootfs/usr/lib/initcpio/hooks/omarchy-persist` runs immediately after `archiso` (HOOKS order) and, only when the boot entry passes `omarchy.persist=auto`, resolves `LABEL=OMARCHY-PERSIST` and sets `cow_device`/`cow_persistent`. Hooks run in order in one initramfs shell, so it sees and overrides archiso's parsed variables.
+- If no such filesystem exists it prints a notice and leaves the tmpfs overlay in place — **boots ephemeral instead of dropping to an initramfs shell**, which is what a bare `cow_label=` would do.
+- `build-iso.sh` installs this hook and injects the persistent menu entry **only on persistence builds**; ephemeral builds contain no persistence machinery.
 
-Boot parameter (proposed): `omarchy.persist=auto` (discover by label) or `omarchy.persist=off` to force ephemeral; absent = ephemeral.
+Boot parameter: `omarchy.persist=auto` on the persistent entry; absent (every other entry) = ephemeral. An explicit `cow_device=`/`cow_label=` on the command line still wins.
 
 ## Partition mode
 
@@ -36,15 +37,17 @@ Writing an ISO with `dd` to a device consumes the whole device (the hybrid image
 
 Proposal for v1: both accepted — discovery order: partition label `OMARCHY-PERSIST` → file `/omarchy-persist.img` on any mounted FAT/exFAT partition → none (ephemeral with notice).
 
-The partition holds:
+A device formatted ext4 and labelled `OMARCHY-PERSIST` (created by `bin/omarchy-live-usb-persist`) holds archiso's overlay directories:
 
 ```
-OMARCHY-PERSIST/
-├── overlay/            # upperdir — everything you changed
-│   └── …               # (full root upper: /home, /etc, /var, installed packages …)
-├── work/               # overlay workdir (same filesystem as upper)
-└── meta.json           # created-by, ISO version, label, format version
+/                        (ext4, LABEL=OMARCHY-PERSIST)
+└── persistent_<isolabel>/
+    └── <arch>/          e.g. persistent_OMARCHY_202609/x86_64
+        ├── upperdir/    # everything you changed: /home, /etc, /var, packages …
+        └── workdir/     # overlay work dir (same filesystem)
 ```
+
+ISO-version awareness comes from `<isolabel>` in the path: a different ISO label uses a different overlay directory, so a mismatched stick starts clean instead of mixing state. Deleting `persistent_<isolabel>/` resets persistence. A `meta.json` may be added later for explicit version messaging.
 
 ### Discovery
 
