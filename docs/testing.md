@@ -125,7 +125,10 @@ Evidence in [`docs/images/phase1/`](images/phase1/):
 | `live-terminal.png` | `Super+Return` opens foot |
 | `live-omarchy-menu.png` | `Super+Space` opens the Omarchy Menu |
 
-QEMU recipe used: UEFI OVMF, `-machine q35,accel=kvm -m 8192`, **`-vga std`**, QMP screendumps; desktop present by the 45 s capture. Interactive equivalent: same flags with `-display gtk`.
+QEMU recipe used: UEFI OVMF, `-machine q35,accel=kvm -m 8192`, **`-vga std`**, QMP screendumps; desktop present by the 45 s capture.
+
+- **Headless harness (committed):** `bin/omarchy-live-boot <iso> <tag> [qcode+chord]` — captures at 45/90/135 s, optionally sends a chord (e.g. `meta_l+ret`), then quits. Screenshots land in `${TMPDIR:-/tmp}/omarchy-live-<tag>-*.png`; `KEEP=1` leaves the VM running.
+- **Interactive:** same flags with `-display gtk` instead of `-display none -qmp …` (no harness needed).
 
 **QEMU-only quirk (not a product bug):** `-device virtio-vga` and `-device virtio-vga-gl -display gtk,gl=on` both render black on this host; `-vga std` renders correctly. Guest userspace is healthy either way (tty2 shows a normal getty login). Use `-vga std` for VM testing; revisit in Phase 5.
 

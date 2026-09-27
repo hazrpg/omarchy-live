@@ -50,12 +50,12 @@ Upstream commands (available after Phase 0; verify against the fork's script hea
 ./test/integration release/*.iso       # integration scenarios
 ```
 
-Planned additions (not implemented yet):
+Live-build additions (this fork):
 
 ```bash
-./bin/omarchy-iso-make --live
-./bin/omarchy-iso-make --live --persistence=partition
-./test/live                            # boot live desktop in QEMU and assert it's alive
+./bin/omarchy-iso-make --live                     # live desktop ISO (Phase 1 proven)
+./bin/omarchy-live-boot <iso> <tag> [qcode+chord] # headless QEMU boot + screendumps
+./bin/omarchy-iso-make --live --persistence=partition   # planned (Phase 3)
 ```
 
 Environment notes:

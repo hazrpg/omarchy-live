@@ -1,0 +1,147 @@
+#!/bin/bash
+#
+# omarchy-live-boot — headless QEMU boot + screendump harness for Omarchy Live ISOs.
+#
+# Why `-vga std`: `virtio-vga` and `virtio-vga-gl` render a black screen in QEMU
+# on the dev host while the guest itself is healthy; `-vga std` renders. See
+# docs/testing.md, "Live desktop verified".
+#
+# Usage:
+#   bin/omarchy-live-boot <iso> <tag> [keychord]
+#
+#   keychord  QEMU qcodes joined with '+', e.g. "meta_l+ret" (Super+Return) or
+#             "meta_l+spc" (Super+Space). Sent after the third screendump.
+#   KEEP=1    leave the VM running when the captures are done
+#   MEM=8192  guest RAM in MiB
+#   OVMF_CODE / OVMF_VARS  override firmware paths
+#
+# Outputs (in ${TMPDIR:-/tmp}): omarchy-live-<tag>-{45,90,135,150,180}.png and
+# omarchy-live-<tag>.log (firmware/GRUB only; no console=ttyS0 on the cmdline).
+set -euo pipefail
+
+iso=${1:-}
+tag=${2:-}
+chord=${3:-}
+if [[ -z $iso || -z $tag ]]; then
+  sed -n '3,17p' "$0"
+  exit 1
+fi
+[[ -f $iso ]] || { echo "ISO not found: $iso" >&2; exit 1; }
+
+outdir=${TMPDIR:-/tmp}
+sock="$outdir/omarchy-live-$tag.qmp"
+pidfile="$outdir/omarchy-live-$tag.pid"
+serial="$outdir/omarchy-live-$tag.log"
+
+# UEFI firmware: Ubuntu and Arch locations, overridable.
+code=""
+vars=""
+for c in /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd /usr/share/edk2/x64/OVMF_CODE.4m.fd; do
+  [[ -f $c ]] && { code=$c; break; }
+done
+for v in /usr/share/OVMF/OVMF_VARS_4M.fd /usr/share/OVMF/OVMF_VARS.fd /usr/share/edk2/x64/OVMF_VARS.4m.fd; do
+  [[ -f $v ]] && { vars=$v; break; }
+done
+code=${OVMF_CODE:-$code}
+vars=${OVMF_VARS:-$vars}
+[[ -n $code && -n $vars ]] || { echo "No OVMF firmware found (set OVMF_CODE/OVMF_VARS)" >&2; exit 1; }
+
+rm -f "$sock" "$pidfile" "$serial" "$outdir/omarchy-live-$tag"-*.png
+cp "$vars" "$outdir/omarchy-live-$tag.vars.fd"
+
+qemu-system-x86_64 \
+  -name "Omarchy Live $tag" \
+  -machine q35,accel=kvm -cpu host -smp 8 -m "${MEM:-8192}" \
+  -drive if=pflash,format=raw,readonly=on,file="$code" \
+  -drive if=pflash,format=raw,file="$outdir/omarchy-live-$tag.vars.fd" \
+  -drive file="$iso",media=cdrom,format=raw,if=none,id=cdrom0 \
+  -device ide-cd,drive=cdrom0,bootindex=1 \
+  -vga std -display none -monitor none \
+  -qmp "unix:$sock,server,nowait" \
+  -serial "file:$serial" \
+  -netdev user,id=net0 -device virtio-net-pci,netdev=net0 \
+  -pidfile "$pidfile" -daemonize
+echo "QEMU pid $(cat "$pidfile") — tag $tag"
+
+qmp_shot() {
+  python3 - "$sock" "$1" <<'PY'
+import json, socket, sys
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.connect(sys.argv[1])
+f = s.makefile('rwb')
+def cmd(e, a=None):
+    f.write((json.dumps({'execute': e, 'arguments': a or {}}) + '\n').encode())
+    f.flush()
+    while True:
+        m = json.loads(f.readline())
+        if 'error' in m:
+            raise SystemExit(m['error'])
+        if 'return' in m:
+            return m['return']
+json.loads(f.readline())
+cmd('qmp_capabilities')
+cmd('screendump', {'filename': sys.argv[2], 'format': 'png'})
+PY
+}
+
+qmp_key() {
+  python3 - "$sock" "$1" <<'PY'
+import json, socket, sys
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.connect(sys.argv[1])
+f = s.makefile('rwb')
+def cmd(e, a=None):
+    f.write((json.dumps({'execute': e, 'arguments': a or {}}) + '\n').encode())
+    f.flush()
+    while True:
+        m = json.loads(f.readline())
+        if 'error' in m:
+            raise SystemExit(m['error'])
+        if 'return' in m:
+            return m['return']
+json.loads(f.readline())
+cmd('qmp_capabilities')
+cmd('send-key', {'keys': [{'type': 'qcode', 'data': k} for k in sys.argv[2].split('+')]})
+PY
+}
+
+qmp_quit() {
+  python3 - "$sock" <<'PY'
+import json, socket, sys
+s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+s.connect(sys.argv[1])
+f = s.makefile('rwb')
+def cmd(e):
+    f.write((json.dumps({'execute': e}) + '\n').encode())
+    f.flush()
+    while True:
+        m = json.loads(f.readline())
+        if 'error' in m:
+            raise SystemExit(m['error'])
+        if 'return' in m:
+            return m['return']
+json.loads(f.readline())
+cmd('qmp_capabilities')
+cmd('quit')
+PY
+}
+
+echo "capturing 45/90/135s..."
+sleep 45; qmp_shot "$outdir/omarchy-live-$tag-45.png"
+sleep 45; qmp_shot "$outdir/omarchy-live-$tag-90.png"
+sleep 45; qmp_shot "$outdir/omarchy-live-$tag-135.png"
+if [[ -n $chord ]]; then
+  echo "sending $chord"
+  qmp_key "$chord"
+  sleep 15
+  qmp_shot "$outdir/omarchy-live-$tag-150.png"
+fi
+sleep 30; qmp_shot "$outdir/omarchy-live-$tag-180.png"
+
+if [[ ${KEEP:-0} == 1 ]]; then
+  echo "VM left running (KEEP=1). Screenshots: $outdir/omarchy-live-$tag-*.png"
+  exit 0
+fi
+qmp_quit
+sleep 2
+echo "VM stopped. Screenshots: $outdir/omarchy-live-$tag-*.png"
