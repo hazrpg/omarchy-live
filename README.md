@@ -55,6 +55,7 @@ Full details in **[PLAN.md](PLAN.md)**.
 | Doc | Contents |
 | --- | --- |
 | [PLAN.md](PLAN.md) | Master plan: phases, decisions, risks, open questions |
+| [TODO.md](TODO.md) | Live working checklist: done, in flight, next |
 | [docs/architecture.md](docs/architecture.md) | How the upstream ISO is built/booted and where the live mode hooks in |
 | [docs/boot-modes.md](docs/boot-modes.md) | Desktop / installer / install-from-live design |
 | [docs/persistence.md](docs/persistence.md) | Ephemeral, partition, and Ventoy persistence design |
