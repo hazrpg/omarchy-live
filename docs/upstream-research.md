@@ -68,7 +68,11 @@ That "runs setup in the chroot" line is important: **provisioning outside a boot
 - Omarchy manual (install requirements, manual Arch install path): <https://learn.omacom.io/2/the-omarchy-manual> and <https://omarchy.org/manual>
 - Trademark/brand: <https://omarchy.org/brand/> ("Omarchy is a pending trademark. All rights reserved.") → see `docs/branding-legal.md`.
 
-## 6. Open unknowns (to resolve in Phase 1/3)
+## 6. Current upstream status (live notes)
+
+- **2026-09-27 — upstream nightly ISO builds are broken since ~Sep 17.** The `arch-mact2` repo dropped `apple-bcm-firmware` on 2026-09-16 in favour of `apple-bcm-firmware-fetcher` (which conflicts with, rather than replaces, the old name), so the offline-mirror download fails with `target not found: apple-bcm-firmware`. Upstream fix is [PR #196](https://github.com/omacom/omarchy-iso/pull/196) (open, unmerged as of this writing); our fork carries the same mapping in `builder/build-iso.sh` so it can be dropped at rebase once merged.
+
+## 7. Open unknowns (to resolve in Phase 1/3)
 
 1. Can upstream's user/system setup scripts run against the build tree (chroot-like) or a live overlay without a booted installed system — and which steps must be skipped? (Phase 1 spike, the big one.)
 2. Real ISO size/time for a live variant with the desktop in the root **and** the offline mirror — and what to trim. (Phase 1–3.)
