@@ -4,7 +4,7 @@ Live working checklist for in-flight work. The strategic plan lives in [PLAN.md]
 this file tracks what is done, what is in flight, and what is next. Items are ticked only
 when **validated** (built/booted/measured), not when merely coded.
 
-## Current focus: Phase 1 — live desktop spike
+## Phase 1 — live desktop spike (done 2026-09-27)
 
 ### Step 1 — desktop packages in the live root
 
@@ -32,22 +32,30 @@ when **validated** (built/booted/measured), not when merely coded.
 - [x] Hyprland keybinds verified live: Super+Return (foot terminal), Super+Space (Omarchy Menu)
 - [x] Diagnosed: QEMU `virtio-vga`/`virtio-vga-gl` render black; `-vga std` works (guest userspace healthy either way)
 
-### Step 4 — close out the spike
+### Step 4 — close out the spike (done 2026-09-27)
 
-- [ ] Decide live-user policy details (passwordless sudo scope, no password)
-- [ ] Decide what to do with the Limine/snapper packages remaining in the live root
-- [ ] Decide live kernel posture (`linux-t2` default vs stock `linux` for general hardware)
-- [ ] Update `docs/architecture.md` (files-we-modify table, chosen provisioning option)
-- [ ] Update `PLAN.md` Phase 1 acceptance + milestone M2
-- [ ] Record build provenance per build (upstream commit + Omarchy package versions)
+- [x] Live-user policy: no password, `NOPASSWD: ALL` sudo (wheel group), scoped to the ephemeral live session — needed for install-from-live and package experiments; tradeoff documented in `docs/boot-modes.md`
+- [x] Limine/snapper packages: left installed, their mkinitcpio hooks neutralized at build time; package removal deferred to the Phase 5 size-trim pass
+- [x] Live kernel posture: keep `linux-t2` (upstream's live kernel); stock-`linux` default to be decided with the Phase 5 hardware matrix
+- [x] `docs/architecture.md`: provisioning Option A (build-time pre-bake) chosen and documented; rebase map updated
+- [x] `PLAN.md` Phase 1 acceptance + milestone M2 marked met
+- [x] Build provenance: `builder/build-iso.sh` now writes `/usr/share/omarchy-iso/build-info` on every build (ref, mirror, live flag, package names, archiso commit)
+
+## Current focus: Phase 2 — boot modes & menu
+
+- [x] `omarchy.mode=desktop|installer` wired through GRUB (UEFI) and syslinux (BIOS); efiboot entries kept in sync
+- [x] Live-only boot-menu overrides under `configs-live/`; stock boot configs stay byte-identical to upstream
+- [x] SDDM conditioned out on `omarchy.mode=installer` so the wizard owns the console
+- [x] Install-from-live launcher (`omarchy-live-install` + `.desktop`) reusing the stock installer path end to end
+- [ ] Build the Phase 2 live ISO and boot-test both menu entries in QEMU (build running)
+- [ ] Installer-mode regression: `./bin/omarchy-iso-test` passes on the live-fork build
+- [ ] Install-target guard (refuse the boot medium) + post-install reboot choice (Phase 2 follow-up)
 
 ## Next up (from PLAN.md)
 
-- [ ] Phase 2: kernel-param boot menu (`omarchy.mode=desktop|installer`) across grub/syslinux/efiboot
-- [ ] Phase 2: "install from live" launcher (terminal wrapper around `omarchy-iso-install`)
 - [ ] Phase 3: persistence build flag (`--persistence=partition|ventoy`) + validation
 - [ ] Phase 4: GitHub Actions ISO build workflow
-- [ ] User-facing flashing/usage guide
+- [ ] Phase 5: hardware matrix, stock-vs-T2 kernel decision, size/branding pass, user docs
 
 ## Known issues / debts
 

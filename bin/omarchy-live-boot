@@ -9,13 +9,17 @@
 # Usage:
 #   bin/omarchy-live-boot <iso> <tag> [keychord]
 #
-#   keychord  QEMU qcodes joined with '+', e.g. "meta_l+ret" (Super+Return) or
-#             "meta_l+spc" (Super+Space). Sent after the third screendump.
+#   keychord  QEMU qcodes joined with '+', e.g. "meta_l+ret" (Super+Return),
+#             "meta_l+spc" (Super+Space), or "down+ret" to pick a boot-menu
+#             entry. Sent once, at CHORD_AT seconds.
+#   CHORD_AT  when to send the chord, in seconds (default 135). Use ~10 to pick
+#             a menu entry before the 15 s timeout, or 135 for the desktop.
 #   KEEP=1    leave the VM running when the captures are done
 #   MEM=8192  guest RAM in MiB
 #   OVMF_CODE / OVMF_VARS  override firmware paths
 #
-# Outputs (in ${TMPDIR:-/tmp}): omarchy-live-<tag>-{45,90,135,150,180}.png and
+# Captures land at 12/45/90/135/150/180 s (12 s catches the boot menu on live
+# builds). Outputs (in ${TMPDIR:-/tmp}): omarchy-live-<tag>-<n>.png and
 # omarchy-live-<tag>.log (firmware/GRUB only; no console=ttyS0 on the cmdline).
 set -euo pipefail
 
@@ -23,7 +27,7 @@ iso=${1:-}
 tag=${2:-}
 chord=${3:-}
 if [[ -z $iso || -z $tag ]]; then
-  sed -n '3,17p' "$0"
+  sed -n '3,23p' "$0"
   exit 1
 fi
 [[ -f $iso ]] || { echo "ISO not found: $iso" >&2; exit 1; }
@@ -126,17 +130,18 @@ cmd('quit')
 PY
 }
 
-echo "capturing 45/90/135s..."
-sleep 45; qmp_shot "$outdir/omarchy-live-$tag-45.png"
-sleep 45; qmp_shot "$outdir/omarchy-live-$tag-90.png"
-sleep 45; qmp_shot "$outdir/omarchy-live-$tag-135.png"
-if [[ -n $chord ]]; then
-  echo "sending $chord"
-  qmp_key "$chord"
-  sleep 15
-  qmp_shot "$outdir/omarchy-live-$tag-150.png"
-fi
-sleep 30; qmp_shot "$outdir/omarchy-live-$tag-180.png"
+echo "booting; captures at 12/45/90/135/150/180s (CHORD_AT=${CHORD_AT:-135})..."
+now=0
+chord_at=${CHORD_AT:-135}
+for step in 12 45 90 135 150 180; do
+  if [[ -n $chord ]] && (( now < chord_at )) && (( chord_at <= step )); then
+    sleep $((chord_at - now)); now=$chord_at
+    echo "sending $chord at ${chord_at}s"
+    qmp_key "$chord"
+  fi
+  sleep $((step - now)); now=$step
+  qmp_shot "$outdir/omarchy-live-$tag-$step.png"
+done
 
 if [[ ${KEEP:-0} == 1 ]]; then
   echo "VM left running (KEEP=1). Screenshots: $outdir/omarchy-live-$tag-*.png"

@@ -89,7 +89,18 @@ The live root gains the Omarchy desktop (packages + a provisioned live user + di
 
 ## Provisioning options
 
-How the live root gets a working `live` user + desktop. The Phase 1 spike picks one; the others remain documented alternatives.
+How the live root gets a working `live` user + desktop. The Phase 1 spike evaluated all three; **Option A (build-time pre-bake) is implemented** — see below. B and C remain documented alternatives if A proves brittle.
+
+### Chosen: Option A — build-time pre-bake (validated 2026-09-27)
+
+`configs-live/airootfs/usr/local/bin/omarchy-live-provision` runs inside the pacstrap airootfs during the ISO build, triggered by a pacman `PostTransaction` hook (`configs-live/airootfs/etc/pacman.d/hooks/zzz-live-provision.hook`, self-removing so no runtime hook remains). It:
+
+1. removes Limine's mkinitcpio wrapper + hook (they shadow the standard ones and empty `/boot` on media with no ESP) and rebuilds the archiso initramfs;
+2. creates the passwordless `live` user (wheel + NOPASSWD sudo), nothing to type at SDDM or `sudo`;
+3. runs the upstream `install/config/*` group minus `snapper` (snapshots are meaningless on squashfs) + `install/login/sddm.sh`;
+4. runs `omarchy-provision-user --first-install` as `live`, with the AI/dev tool download (`install/user/mise.sh`) stubbed out on `PATH` so the build stays offline-fast — every tool installs on demand in the live session.
+
+The only boot-time unit is the SDDM mode guard (`sddm.service.d/10-live-mode.conf`): SDDM starts for desktop mode and is conditioned out when `omarchy.mode=installer` so the wizard owns the console. No first-boot provisioning wait.
 
 ### Option A — Pre-bake at build time (candidate preferred)
 
@@ -109,7 +120,7 @@ Ship the desktop packages baked, and have a guarded systemd oneshot (`omarchy-li
 
 ### Option C — Hybrid
 
-System + packages + service enablement pre-baked (A); user-level provisioning on first boot (B). Likely the pragmatic winner if A's user setup proves brittle.
+System + packages + service enablement pre-baked (A); user-level provisioning on first boot (B). Kept in reserve: A's user provisioning proved robust, so the extra first-boot path was not needed.
 
 ## Files we will modify (rebase map)
 
@@ -117,20 +128,19 @@ Keep this table current — it is the diff contract with upstream.
 
 | Upstream file / dir | Our change | Nature |
 | --- | --- | --- |
-| `builder/build-iso.sh` | Add live variant: install desktop packages into `airootfs`; invoke provisioning; `--persistence` handling | Surgical additions behind flags |
-| `bin/omarchy-iso-make` | New flags (`--live`, `--persistence=…`) passed through to the builder | Additive |
-| `configs/profiledef.sh` | Live ISO name/label/publisher on live builds; `file_permissions` for new scripts | Conditional |
-| `configs/airootfs/root/.automated_script.sh` | Become a mode dispatcher; installer branch = upstream code verbatim | Wrap, don't rewrite |
-| `configs/grub/grub.cfg`, `configs/grub/loopback.cfg` | Live desktop entries + persistence entries | Additive |
-| `configs/syslinux/*.cfg`, `configs/efiboot/loader/entries/*` | Same for BIOS/UEFI paths | Additive |
-| `configs/airootfs/…` (new) | `omarchy-live-*` scripts, SDDM autologin, persistence units | New files |
-| `builder/` (new) | Live package list, live provisioning scripts | New files |
-| `test/` | `test/live.d/` live-boot checks; unit tests for new logic | New files |
+| `builder/build-iso.sh` | Live variant: desktop packages into the live root, `/configs-live` overlay, always-on build provenance | Surgical additions behind `OMARCHY_ISO_LIVE` |
+| `bin/omarchy-iso-make` | `--live` flag (persistence flag planned); external build-dir redirect env vars | Additive |
+| `configs/profiledef.sh` | Live ISO name/label/publisher; conditional `file_permissions` entry for the live launcher | Conditional |
+| `configs/airootfs/root/.automated_script.sh` | Mode gate (`omarchy.mode`), live-desktop default, `OMARCHY_LIVE_INSTALL` override for the in-session launcher; installer body is upstream verbatim | Wrap, don't rewrite |
+| `configs/{grub,syslinux,efiboot}/…` | **Unchanged** — stock boot menu is byte-identical to upstream | None |
+| `configs-live/{grub,syslinux,efiboot}/…` (new) | Live-only boot-menu overrides (desktop default + installer entries, live menu title) | New files; overlay only on live builds |
+| `configs-live/airootfs/…` (new) | Build-time provisioning, SDDM autologin + installer mode guard, `omarchy-live-install` launcher + `.desktop`, live-mode marker | New files |
+| `test/`, `bin/omarchy-live-boot` | Headless QEMU boot harness; `test/live.d/` checks planned | New files |
 
 ## Constraints and gotchas
 
 - **file_permissions**: any new executable in `airootfs` needs an entry in `profiledef.sh` (see above).
-- **Kernel**: live currently boots `linux-t2`. The live default kernel is an open question (stock `linux` may be better for general hardware; keep T2 as an option).
+- **Kernel**: live boots `linux-t2` (upstream's live kernel). Decision (Phase 1 close-out): keep it for now; stock `linux` as a general-hardware default vs. T2 is deferred to the Phase 5 hardware matrix (risk R4).
 - **Offline mirror placement**: it lives at `/var/cache/omarchy/mirror/offline` inside the squashfs, uncompressed; don't break that action when adding packages.
 - **Squashfs + overlay**: the live root is read-only with a writable overlay (tmpfs by default). Anything that must persist across *boots* must go through the persistence design; anything that expects writes at build time must happen before squashfs creation.
 - **Secure Boot**: unsigned media, same as upstream (Secure Boot/TPM off for install; live inherits this).

@@ -1,6 +1,6 @@
 # Boot modes
 
-Design for the three ways to use the live ISO. Final naming/menu wording lands in Phase 2; this document is the contract.
+Design and status for the three ways to use the live ISO. The mode plumbing, menu and launcher are implemented (Phase 2); QEMU validation of the new menu entries is tracked in `TODO.md`.
 
 ## Mode selection
 
@@ -10,25 +10,30 @@ A single kernel parameter selects behaviour:
 - `omarchy.mode=installer` — the stock upstream flow (configurator → dashboard → orchestrator). Behaviour must be byte-for-byte the upstream path where possible.
 - No parameter → desktop (live builds) so any firmware that ignores our menu still lands in the right place.
 
-`/root/.automated_script.sh` (tty1 entry) becomes a small dispatcher: parse `omarchy.mode`, then either `exec` the upstream script unchanged (installer) or start/bring up the desktop path (desktop). Keep the installer branch a verbatim call into upstream logic to preserve the no-regression rule in `AGENTS.md`.
+`/root/.automated_script.sh` (tty1 entry) is a small dispatcher: it parses `omarchy.mode`, then either runs the upstream installer body (verbatim) or reports that the desktop is starting. The gate lives in one clearly-marked block at the top of the script; everything below it is untouched upstream code.
 
-## Menu design (proposal)
+Two extra bits make the three paths behave:
+
+- **In-session launcher**: `omarchy-live-install` sets `OMARCHY_LIVE_INSTALL=1`, which tells the same script to skip the tty1 guard and the desktop default and run the installer from the desktop terminal.
+- **Display manager guard**: `sddm.service.d/10-live-mode.conf` carries `ConditionKernelCommandLine=!omarchy.mode=installer`, so on the installer entry the wizard owns the console instead of racing SDDM/Hyprland for it.
+
+## Menu design (implemented)
 
 | # | Entry | Param | Notes |
 | --- | --- | --- | --- |
 | 1 | **Omarchy Live — Desktop** (default) | `omarchy.mode=desktop` | Ephemeral |
-| 2 | **Omarchy Live — Desktop (persistent)** | `omarchy.mode=desktop omarchy.persist=auto` | Only on persistence-enabled builds |
-| 3 | **Omarchy Installer** | `omarchy.mode=installer` | Upstream wizard/installer |
-| 4 | **Omarchy Installer (speech)** | `omarchy.mode=installer accessibility=on` | Preserve upstream accessibility entry |
-| 5 | *(optional)* **Desktop (copy to RAM)** | `… copytoram=y` | Machines with plenty of RAM; faster after load |
+| 2 | **Omarchy Installer** | `omarchy.mode=installer` | Upstream wizard/installer |
+| 3 | **Omarchy Installer (speech)** | `omarchy.mode=installer accessibility=on` | Preserve upstream accessibility entry |
+| 4 | *(planned)* **Desktop (persistent)** | `omarchy.mode=desktop omarchy.persist=auto` | Only on persistence-enabled builds |
+| 5 | *(optional)* **Desktop (copy to RAM)** | `… copytoram=y` | Plenty-of-RAM machines; faster after load |
 
-Implemented consistently across:
+The stock boot configs (`configs/grub/`, `configs/syslinux/`, `configs/efiboot/`) are **not modified** — a stock build still boots straight to the installer as upstream does. The live menu is an override layer under `configs-live/` (same paths), applied only when `build-iso.sh` runs with `OMARCHY_ISO_LIVE=1`:
 
-- GRUB (UEFI): `configs/grub/grub.cfg` + `configs/grub/loopback.cfg`
-- syslinux (BIOS): `configs/syslinux/*.cfg`
-- EFI loader entries: `configs/efiboot/loader/entries/*` (kept in sync even if unused by current profiledef)
+- GRUB (UEFI): `configs-live/grub/grub.cfg` + `configs-live/grub/loopback.cfg` — a visible 15 s menu, desktop default
+- syslinux (BIOS): `configs-live/syslinux/*.cfg` — desktop default, installer + speech labels
+- EFI loader entries: `configs-live/efiboot/loader/entries/*` — kept in sync even though the current profiledef uses `uefi.grub`
 
-Keep `%INSTALL_DIR%` and `%ARCHISO_UUID%` placeholders and any archiso template variables intact.
+`%INSTALL_DIR%`, `%ARCHISO_UUID%` and `%ARCH%` placeholders are preserved so archiso substitutes them normally.
 
 ## Desktop mode flow
 
@@ -40,7 +45,7 @@ Keep `%INSTALL_DIR%` and `%ARCHISO_UUID%` placeholders and any archiso template 
 
 Open items:
 
-- Live user policy: passwordless sudo is required for a usable live session (installer, package experiments, persistence setup). Scope it to the live session (ephemeral builds) and document the tradeoff. Decide whether the user has a password at all (SDDM autologin means none is typed; `sudo` should not prompt for one).
+- **Live user policy (decided, Phase 1 close-out):** the `live` user has no password and `NOPASSWD: ALL` sudo, scoped to the ephemeral live session. Necessary for install-from-live, package experiments and persistence setup; the tradeoff is documented for users. Persistence builds (Phase 3) may revisit this.
 - Whether to show a short "This is the Omarchy Live desktop — **Install** / **Continue**" welcome surface on first login.
 - Ensure `omarchy-update`-style flows degrade gracefully on read-only media (detect squashfs root, message instead of failure).
 
@@ -52,13 +57,19 @@ Unchanged upstream: `.automated_script.sh` → cidata autoinstall check → conf
 
 Goal: from a running live desktop, install Omarchy to an internal disk without rebooting.
 
-Design:
+Implemented (Phase 2):
 
-- Launcher in the desktop menu (and a CLI, e.g. `omarchy-live-install`) that opens the installer UI in a terminal window. The installer is a gum/TUI application designed for tty1; running it inside a terminal emulator (foot) is the simplest path, with a fallback to switching to a free VT and running it there with a "come back to the session afterwards" hint.
-- It should reuse the **stock** orchestrator/configurator end-to-end (same prompts, same crypto defaults), not a reimplementation.
-- Guard: refuse to select the medium we booted from as the install target; warn loudly on any disk that looks like the live USB.
-- After a successful install: offer "Reboot now" / "Keep exploring" instead of force-rebooting; the live session remains usable if the user declines.
-- Known interactions to verify: SDDM/logind on the live session vs. the installer's partitioning steps; passing root privileges (sudo); offline mirror availability unchanged (still on the medium/in squashfs).
+- `omarchy-live-install` — CLI in `/usr/local/bin`, plus `omarchy-live-install.desktop` so it appears in application launchers — runs `foot -e omarchy-live-install`.
+- It re-runs the **stock** configurator → dashboard → orchestrator end to end (`/root/.automated_script.sh` with `OMARCHY_LIVE_INSTALL=1`); nothing is reimplemented. `sudo` is passwordless for the live user.
+- If not root it re-execs itself under `sudo`; the wizard then runs in the terminal exactly as it does on tty1.
+
+Not yet implemented (tracked in `TODO.md`):
+
+- Guard: refuse to select the medium we booted from as the install target, and warn loudly on any disk that looks like the live USB.
+- After a successful install: offer "Reboot now" / "Keep exploring" instead of the stock reboot prompt (the session stays usable until the user accepts).
+- Verify interactions: SDDM/logind vs. the installer's partitioning steps; logind's reaction to the installer unmounting devices; offline mirror availability from the squashfs during install.
+
+Design intent (unchanged): reuse the stock installer UI paid once at boot, keep the live session alive afterwards, and never let the user wipe the running medium by accident.
 
 ## Edge cases
 

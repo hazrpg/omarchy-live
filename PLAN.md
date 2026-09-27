@@ -107,9 +107,11 @@ Tasks:
 **Goal:** one ISO, three paths: Desktop (default), Installer, Install-from-live.
 
 Tasks:
-- [ ] `omarchy.mode=desktop|installer` kernel param wired through grub, syslinux, efiboot (all firmware paths).
-- [ ] Menu entries + help text in `configs/grub/grub.cfg`, `configs/syslinux/*.cfg`, `configs/efiboot/loader/entries/*`.
-- [ ] In-session `omarchy-live-install` launcher (desktop entry + CLI) that runs the stock configurator/orchestrator inside a terminal, refuses to target the boot medium, and handles the post-install reboot prompt.
+- [x] `omarchy.mode=desktop|installer` kernel param wired through GRUB (UEFI) and syslinux (BIOS); efiboot entries kept in sync.
+- [x] Menu entries + help text added as **live-only overrides under `configs-live/`** (stock boot configs stay byte-identical to upstream), defaulting to the desktop.
+- [x] In-session `omarchy-live-install` launcher (CLI + `.desktop`) that runs the stock configurator/orchestrator inside a terminal, reusing `/root/.automated_script.sh`.
+- [ ] Launcher guard (refuse the boot medium) + post-install "reboot now / keep exploring" choice.
+- [ ] QEMU validation of both menu entries on a Phase 2 build (in progress).
 - [ ] Installer-mode regression: `./bin/omarchy-iso-test` still passes on the live-fork build.
 
 **Acceptance:** all three paths verified in QEMU; installer regression suite passes.
@@ -175,11 +177,11 @@ Tasks:
 | Question | Resolve in |
 | --- | --- |
 | Public name + repo slug (working title: Omarchy Live) | Phase 5 (before first release) |
-| Live kernel default: `linux-t2` vs stock `linux` | Phase 1/5 |
-| Pre-bake vs boot-time provisioning (or hybrid) | Phase 1 spike |
-| Exact `--live`/`--persistence` flag surface | Phase 2 |
-| Live user policy: passwordless sudo scope, password, SSH defaults | Phase 1/2 |
-| Does "install from live" keep the session alive after install? UX for reboot | Phase 2 |
+| Live kernel default: `linux-t2` vs stock `linux` | Phase 5 (keep `linux-t2` meanwhile) |
+| Pre-bake vs boot-time provisioning (or hybrid) | ✅ resolved Phase 1: Option A (build-time pre-bake) |
+| Exact `--live`/`--persistence` flag surface | Phase 2 (`--live` done); Phase 3 (`--persistence`) |
+| Live user policy: passwordless sudo scope, password, SSH defaults | ✅ resolved Phase 1: no password, NOPASSWD sudo, ephemeral scope |
+| Does "install from live" keep the session alive after install? UX for reboot | Phase 2 (launcher done; guard + reboot choice pending) |
 | What exactly Ventoy can persist for an Arch-based ISO | Phase 3 |
 | Signing policy for our releases (upstream uses 1Password vault) | Phase 4 |
 | ISO size budget / what to trim | Phase 3 |
@@ -199,5 +201,5 @@ Tasks:
 ## 10. Immediate next actions
 
 1. ✅ Phase 0 complete (2026-09-27): fork established, build storage solved, stock ISO built (6.21 GB, 8m25s) and boot-verified in QEMU (greeter → configurator); unit suite green via the Arch-container runner. Measurements in `docs/testing.md`.
-2. **Phase 1 in progress:** live desktop spike. Steps 1–2 implemented and triaged (desktop + runtime in the live root, SDDM enabled, real provisioning, Limine/mkinitcpio fix validated in a chroot). E3 rebuild was running when this was written; next is the QEMU boot proof — work the checklist in `TODO.md` Step 3.
-3. Phase 2 kickoff once the desktop is proven: kernel-param boot menu (`omarchy.mode=desktop|installer`) across grub/syslinux/efiboot + install-from-live launcher.
+2. ✅ Phase 1 complete (2026-09-27): the live ISO boots in QEMU to the Omarchy desktop; close-out decisions recorded in `TODO.md` Step 4. Evidence in `docs/images/phase1/`.
+3. **Phase 2 in progress:** `omarchy.mode` boot menu (live-only overrides) and the install-from-live launcher are implemented; a Phase 2 live ISO is building for QEMU validation of the desktop and installer entries. Follow-ups: install-target guard, post-install reboot choice, `omarchy-iso-test` regression.
