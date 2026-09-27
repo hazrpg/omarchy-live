@@ -127,7 +127,7 @@ Evidence in [`docs/images/phase1/`](images/phase1/):
 
 QEMU recipe used: UEFI OVMF, `-machine q35,accel=kvm -m 8192`, **`-vga std`**, QMP screendumps; desktop present by the 45 s capture.
 
-- **Headless harness (committed):** `bin/omarchy-live-boot <iso> <tag> [qcode+chord]` — captures at 12/45/90/135/150/180 s, optionally sends one chord (e.g. `meta_l+ret` for a terminal, or `down+ret` to pick a boot-menu entry) at `CHORD_AT` seconds (default 135), then quits. Screenshots land in `${TMPDIR:-/tmp}/omarchy-live-<tag>-*.png`; `KEEP=1` leaves the VM running.
+- **Headless harness (committed):** `bin/omarchy-live-boot <iso> <tag> [keys]` — captures at 12/45/90/135/150/180 s, optionally sends keys at `CHORD_AT` seconds (default 135), then quits. `+` is a chord (pressed together, e.g. `meta_l+ret`), `;` sequences presses (e.g. `down;ret` to pick a boot-menu entry). Screenshots land in `${TMPDIR:-/tmp}/omarchy-live-<tag>-*.png`; `KEEP=1` leaves the VM running.
 - **Interactive:** same flags with `-display gtk` instead of `-display none -qmp …` (no harness needed).
 
 **QEMU-only quirk (not a product bug):** `-device virtio-vga` and `-device virtio-vga-gl -display gtk,gl=on` both render black on this host; `-vga std` renders correctly. Guest userspace is healthy either way (tty2 shows a normal getty login). Use `-vga std` for VM testing; revisit in Phase 5.
@@ -143,7 +143,7 @@ Live-only boot-menu overrides under `configs-live/`; the stock boot configs are 
 | `installer-tty1-dead.png` | the installer-mode bug: `getty@tty1` inactive, no configurator |
 
 - **Desktop entry** (`omarchy.mode=desktop`, default): boots to the Omarchy desktop — validated in QEMU.
-- **Installer entry** (`omarchy.mode=installer`): the first attempt gave a black screen. Guest diagnosis showed `getty@tty1.service` was `inactive (dead)`, so `/root/.automated_script.sh` never ran. Root cause: `sddm.service` declares `Conflicts=getty@tty1.service` and is pulled into `graphical.target` through its `display-manager` alias — conditioning SDDM out of the installer entry still stopped tty1. Fix: start SDDM from a desktop-only unit (`omarchy-live-session.service`) instead of enabling it as `display-manager.service`. Re-validation runs on the rebuilt ISO.
+- **Installer entry** (`omarchy.mode=installer`): the first attempt gave a black screen. Guest diagnosis showed `getty@tty1.service` was `inactive (dead)`, so `/root/.automated_script.sh` never ran. Root cause: `sddm.service` declares `Conflicts=getty@tty1.service` and is pulled into `graphical.target` through its `display-manager` alias — conditioning SDDM out of the installer entry still stopped tty1. Fix: start SDDM from a desktop-only unit (`omarchy-live-session.service`) and drop the `display-manager` alias that the upstream config group recreates (`enable-services.sh` runs `systemctl enable sddm.service`). Re-validation on the rebuilt ISO.
 
 ### Diagnosing a live guest under QEMU
 
