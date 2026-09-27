@@ -34,8 +34,8 @@ import time
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 DEFAULT_OCR = (
-    "magick ppm:- -colorspace gray -negate -resize 150% png:- "
-    "| tesseract stdin - --psm 6 2>/dev/null"
+    "magick ppm:- -channel B -separate -negate -resize 200% png:- "
+    "| tesseract stdin - --psm 11 2>/dev/null"
 )
 
 _KEYMAP = {c: c for c in "abcdefghijklmnopqrstuvwxyz0123456789"}
@@ -44,14 +44,15 @@ _KEYMAP.update({
     ",": "comma", ";": "semicolon", "'": "apostrophe", "[": "bracket_left",
     "]": "bracket_right", "\\": "backslash", "`": "grave_accent",
 })
-# Shifted symbols, sent as shift+<qcode>. Assumes the guest layout the tests
-# select (English (UK)): e.g. '@' is Shift+' under UK, Shift+2 under US.
+# Shifted symbols, sent as shift+<qcode>. '@' is layout-dependent and handled in
+# type_text().
 _SHIFTED = {
-    "@": "apostrophe", "&": "7", "_": "minus", "(": "9", ")": "0",
+    "&": "7", "_": "minus", "(": "9", ")": "0",
     ":": "semicolon", "!": "1", "$": "4", "%": "5", "+": "equal",
     "*": "8", "#": "3", "?": "slash", '"': "apostrophe", "<": "comma",
     ">": "dot", "~": "grave_accent", "|": "backslash",
     "{": "bracket_left", "}": "bracket_right",
+    # '@' is layout-dependent and handled in type_text().
 }
 
 
@@ -98,11 +99,21 @@ class VM:
         self.isos = list(isos)
         self.disks = list(disks)
         self.memory = memory or int(os.environ.get("OMARCHY_LIVE_MEMORY", "8192"))
+        # Effective keyboard layout for .type_text(): "us" (default) or "uk".
+        # The GUI session stays US even when the wizard selects UK (that only
+        # runs loadkeys on a real console), so '@' differs between the two paths.
+        self.layout = os.environ.get("OMARCHY_LIVE_KB_LAYOUT", "us")
         self.sock = os.path.join(run_dir, "qmp.sock")
         self.proc = None
         self._sock = None
         self._file = None
         os.makedirs(run_dir, exist_ok=True)
+        # Keep the previous run's OCR log (as .txt so the wipe below spares it),
+        # then clear this run's frames and logs.
+        old = os.path.join(run_dir, "ocr.log")
+        if os.path.exists(old):
+            stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(os.path.getmtime(old)))
+            os.replace(old, os.path.join(run_dir, f"ocr-{stamp}.txt"))
         for f in os.listdir(run_dir):
             if f.endswith((".ppm", ".png", ".log")):
                 os.remove(os.path.join(run_dir, f))
@@ -173,6 +184,10 @@ class VM:
         for ch in text:
             if ch == "\n":
                 self.key("ret")
+            elif ch == "@":
+                # '@' follows the effective layout: US Shift+2 in the GUI session,
+                # UK Shift+' on a console after the wizard's loadkeys.
+                self.key("shift", "2" if self.layout == "us" else "apostrophe")
             elif ch in _SHIFTED:
                 self.key("shift", _SHIFTED[ch])
             elif ch.isupper():
@@ -197,7 +212,13 @@ class VM:
             data = fh.read()
         proc = subprocess.run(["/bin/bash", "-c", cmd], input=data,
                               capture_output=True)
-        return proc.stdout.decode(errors="replace")
+        text = proc.stdout.decode(errors="replace")
+        # Append every read to ocr.log so the run can be watched live:
+        #   tail -f test-runs/<run>/ocr.log
+        with open(os.path.join(self.run_dir, "ocr.log"), "a") as fh:
+            fh.write(f"\n===== {time.strftime('%H:%M:%S')} "
+                     f"[{name or os.path.basename(path) or 'frame'}] =====\n{text}\n")
+        return text
 
     def wait_for(self, pattern, timeout, tag):
         """Wait until any of the |-separated patterns appears; returns its text."""

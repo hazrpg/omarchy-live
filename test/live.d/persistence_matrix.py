@@ -8,13 +8,14 @@ and labelled OMARCHY-PERSIST:
   B  boot the persistent entry again, confirm the marker survived
   C  boot the plain (ephemeral) entry, confirm it stays on tmpfs and never sees the marker
 
-The marker check runs from a root console (Ctrl+Alt+F2) so OCR is reliable.
+The marker checks run from a root console (Ctrl+Alt+F2) so OCR is reliable. No
+fixed "sleep until it's probably ready" waits: each stage polls the screen and
+only proceeds once the expected text is visible.
 
 Usage:
     test/live.d/persistence_matrix.py [path/to/live-partition.iso]
 """
 import os
-import re
 import subprocess
 import sys
 import time
@@ -49,34 +50,38 @@ def make_persist_disk(path):
 
 
 def console_login(vm):
-    vm.key("ctrl", "alt", "f2")
-    time.sleep(8)
-    vm.key("ret")
-    time.sleep(2)
+    """Switch to tty2 and log in as root, driven by what's on screen."""
+    for _ in range(20):
+        vm.key("ctrl", "alt", "f2")
+        if vm.wait_for("login:", 20, "tty-login"):
+            break
+    else:
+        return False
     vm.type_text("root\n")
-    time.sleep(3)
+    vm.wait_for("Password", 20, "tty-password")  # OCR may drop the colon
     vm.key("ret")  # empty password
-    time.sleep(3)
+    return True
 
 
-def run_cmd(vm, cmd, tag):
+def run_cmd(vm, cmd, tag, expect):
+    """Run a console command and wait until its output shows `expect`."""
     vm.type_text(cmd + "\n")
-    time.sleep(4)
-    vm.shot(tag)
-    return vm.ocr(tag)
+    return vm.wait_for(expect, 60, tag)
 
 
 def boot_and_console(vm, persistent):
     vm.start()
-    # GRUB menu: default is Desktop; the persistent entry is the 4th.
-    vm.wait_for("persistent", 90, "menu")
+    # GRUB menu: default is Desktop; the persistent entry is the 4th. Always press
+    # Return to boot — any keystroke cancels GRUB's auto-boot countdown, so relying
+    # on the timer leaves the menu sitting there once console_login starts pressing
+    # keys (this stranded the ephemeral boot, C).
+    vm.wait_for("persistent", 60, "menu")
     if persistent:
         for _ in range(3):
             vm.key("down")
-            time.sleep(0.5)
-        vm.key("ret")
-    time.sleep(120)  # boot to desktop
-    console_login(vm)
+            time.sleep(0.3)  # keystroke pacing
+    vm.key("ret")
+    return console_login(vm)
 
 
 def main():
@@ -89,45 +94,44 @@ def main():
     results = []
 
     def check(tag, expect, text):
-        ok = bool(re.search(expect, text, re.IGNORECASE))
+        ok = expect.lower() in text.lower()
         print(f"[{tag}] {'ok' if ok else 'FAIL'} - expected {expect!r}", flush=True)
         results.append(ok)
 
     def boot(tag, persistent):
         vm = VM(f"Omarchy Live persistence {tag}", os.path.join(base, tag),
                 isos=[iso], disks=[disk])
-        try:
-            boot_and_console(vm, persistent)
-            return vm
-        except BaseException:
+        if not boot_and_console(vm, persistent):
             vm.quit()
-            raise
+            raise RuntimeError(f"{tag}: never reached a tty login prompt")
+        return vm
 
     # A: persistent entry -> overlay on the disk, then write the marker.
     vm = boot("A", True)
     try:
-        check("A cowspace on disk", r"/dev/vd|ext4",
-              run_cmd(vm, "findmnt /run/archiso/cowspace", "A-cowspace"))
-        check("A marker written", r"MARKER_CREATED",
-              run_cmd(vm, f"touch {MARKER} && echo MARKER_CREATED", "A-touch"))
+        check("A cowspace on disk", "ext4",
+              run_cmd(vm, "findmnt /run/archiso/cowspace", "A-cowspace", "ext4"))
+        check("A marker written", "MARKER_CREATED",
+              run_cmd(vm, f"touch {MARKER} && echo MARKER_CREATED",
+                      "A-touch", "MARKER_CREATED"))
     finally:
         vm.quit()
 
     # B: persistent entry again -> the marker survived the reboot.
     vm = boot("B", True)
     try:
-        check("B marker survives", r"omarchy-persist-test",
-              run_cmd(vm, f"ls -l {MARKER}", "B-ls"))
+        check("B marker survives", "omarchy-persist-test",
+              run_cmd(vm, f"ls -l {MARKER}", "B-ls", "omarchy-persist-test"))
     finally:
         vm.quit()
 
     # C: ephemeral entry -> RAM overlay, and the persisted marker is invisible.
     vm = boot("C", False)
     try:
-        check("C cowspace is tmpfs", r"tmpfs",
-              run_cmd(vm, "findmnt /run/archiso/cowspace", "C-cowspace"))
-        check("C marker absent", r"No such file|cannot access",
-              run_cmd(vm, f"ls -l {MARKER}", "C-ls"))
+        check("C cowspace is tmpfs", "tmpfs",
+              run_cmd(vm, "findmnt /run/archiso/cowspace", "C-cowspace", "tmpfs"))
+        check("C marker absent", "No such file",
+              run_cmd(vm, f"ls -l {MARKER}", "C-ls", "No such file"))
     finally:
         vm.quit()
 

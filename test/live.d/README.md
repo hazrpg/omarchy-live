@@ -7,7 +7,8 @@ sharing `lib_qemu.py`; they mirror the approach of `bin/omarchy-iso-test`
 
 | Script | What it proves |
 | --- | --- |
-| [`install_from_live_reboot.py`](install_from_live_reboot.py) | `omarchy-live-install` runs the stock wizard from a live session and the finish screen offers **Keep exploring / Reboot now** (not the upstream single "Reboot Now") |
+| [`install_from_live_reboot.py`](install_from_live_reboot.py) | From the **running desktop** (Super+Return → `omarchy-live-install`), the stock wizard completes and the finish screen offers **Keep exploring / Reboot now** (not the upstream single "Reboot Now"). The realistic user path. |
+| [`install_from_live_via_tty_reboot.py`](install_from_live_via_tty_reboot.py) | The same assertion, driven from a **console TTY** (Ctrl+Alt+F2 → root → `omarchy-live-install`). Kept as the deterministic-OCR reference. |
 | [`persistence_matrix.py`](persistence_matrix.py) | On a `--persistence=partition` ISO: the persistent entry puts the overlay on the `OMARCHY-PERSIST` disk and a marker survives a reboot, while the plain entry stays on tmpfs and never sees it |
 
 ## Prerequisites
@@ -40,8 +41,12 @@ path translation is needed:
 
 ```bash
 export OMARCHY_LIVE_OCR='docker exec -i omarchy-iso-test bash -c \
-  "magick ppm:- -colorspace gray -negate -resize 150% png:- | tesseract stdin - --psm 6 2>/dev/null"'
+  "magick ppm:- -channel B -separate -negate -resize 200% png:- | tesseract stdin - --psm 11 2>/dev/null"'
 ```
+
+(The default is the same preprocessing on the host. Isolating the blue channel
+keeps Omarchy's blue/purple text — `Username:`, the `cheatsheet` notice — which a
+grayscale conversion washes out; `--psm 6` also misses the field labels.)
 
 ### Environment reference
 
@@ -57,10 +62,18 @@ export OMARCHY_LIVE_OCR='docker exec -i omarchy-iso-test bash -c \
 
 - VMs are **daemonized** (`-daemonize`) — a non-daemonized graphical QEMU exits
   abruptly on this host.
-- Screenshots and serial/QEMU logs land under `test-runs/live-<name>/`
-  (git-ignored), one directory per boot for the persistence matrix.
-- `install_from_live_reboot.py` drives the wizard from a **console TTY**
-  (Ctrl+Alt+F2 → `root` → `omarchy-live-install`) rather than the desktop's foot
-  window, because full-screen console text OCRs far more reliably than a small
-  GUI window. It selects **English (UK)** at the keyboard step.
+- Artifacts land under `test-runs/live-<name>/` (git-ignored): `<tag>.ppm` frames,
+  `qemu.log`, and **`ocr.log`** — every OCR read, timestamped with its frame tag, so
+  a run can be watched live:
+  ```bash
+  tail -f test-runs/live-install-from-live/ocr.log
+  ```
+- Both install variants poll the screen (no fixed "wait until ready" sleeps):
+  the desktop one opens a terminal (Super+Return) and runs `omarchy-live-install`;
+  the tty one logs in on tty2. They select **English (UK)** at the keyboard step.
+- **Keyboard layout for typing:** selecting UK only `loadkeys` a real console — the
+  GUI session stays US. So the scripted `@` is **US Shift+2** on the desktop path
+  and **UK Shift+`'`** on the tty path; `lib_qemu` maps it from the VM's `layout`
+  attribute. Getting this wrong types a `"` and the review table reports
+  `invalid data provided`.
 - Each script exits non-zero on failure.

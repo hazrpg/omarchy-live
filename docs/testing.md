@@ -220,17 +220,22 @@ The live-specific QEMU tests live in [`test/live.d/`](../test/live.d/) as Python
 
 | Script | Proves | Result |
 | --- | --- | --- |
-| `install_from_live_reboot.py` | `omarchy-live-install` completes from a live session and the finish screen offers **Keep exploring / Reboot now** | ✅ 2026-09-27 — `test-runs/live-install-from-live/`; evidence [`docs/images/phase2/reboot-choice.png`](images/phase2/reboot-choice.png) |
-| `persistence_matrix.py` | On a partition ISO: overlay lands on the `OMARCHY-PERSIST` disk, the marker survives a reboot, and the ephemeral entry stays on tmpfs | Python port of the validated matrix (Phase 3 above) |
+| `install_from_live_reboot.py` | From the **running desktop** (Super+Return → `omarchy-live-install`), the wizard completes and the finish screen offers **Keep exploring / Reboot now** | ✅ 2026-09-27 (PASS) |
+| `install_from_live_via_tty_reboot.py` | The same assertion, driven from a **console TTY** (Ctrl+Alt+F2 → root) — the deterministic-OCR reference | ✅ 2026-09-27 (PASS) |
+| `persistence_matrix.py` | On a partition ISO: overlay lands on the `OMARCHY-PERSIST` disk, the marker survives a reboot, and the ephemeral entry stays on tmpfs | ✅ 2026-09-27 (5/5 checks) |
 
-Both share `lib_qemu.py` (QMP client, pluggable OCR, `wait_for`). OCR is pluggable because this dev host has no `tesseract` — delegate it to a container:
+Both install scripts share `lib_qemu.py` (QMP client, pluggable OCR, `wait_for`, and a per-run `ocr.log`). OCR is pluggable because this dev host has no `tesseract` — delegate it to a container:
 
 ```bash
 export OMARCHY_LIVE_OCR='docker exec -i omarchy-iso-test bash -c \
-  "magick ppm:- -colorspace gray -negate -resize 150% png:- | tesseract stdin - --psm 6 2>/dev/null"'
+  "magick ppm:- -channel B -separate -negate -resize 200% png:- | tesseract stdin - --psm 11 2>/dev/null"'
 ```
 
-`install_from_live_reboot.py` drives the wizard from a **console TTY** (Ctrl+Alt+F2 → root → `omarchy-live-install`) rather than the desktop's foot window: full-screen console text OCRs reliably, whereas the GUI window did not (the heading "keyboard layout" came back as "elect K ard layout"). It selects English (UK).
+Isolating the **blue channel** keeps Omarchy's blue/purple text (the `Username:` field
+label, the `cheatsheet` notice) that a grayscale conversion washes out; `--psm 11` at
+200% then reads it, and still reads the console frames. The tests **poll the screen**
+instead of sleeping; `tail -f test-runs/live-install-from-live/ocr.log` shows every OCR
+read live.
 
 ## Boot matrix (per release candidate)
 

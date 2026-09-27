@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
-"""Live test: install-from-live shows the "Keep exploring / Reboot now" choice.
+"""Live test: install-from-live from the running desktop -> "Keep exploring / Reboot now".
 
-Boots a live ISO, runs `omarchy-live-install` from a console TTY (clean OCR;
-the desktop's foot window OCRs poorly), drives the stock wizard to completion on
-a blank disk, and asserts the post-install prompt offers to stay instead of the
-upstream single "Reboot Now" confirm.
+Drives the path a real user takes: boot the live desktop, open a terminal
+(Super+Return), run `omarchy-live-install`, complete the stock wizard on a blank
+disk, and assert the finish screen offers to stay instead of the upstream single
+"Reboot Now" confirm.
 
 The live-gated branch only fires when OMARCHY_LIVE_INSTALL=1, which the launcher
 sets — so the tty1 installer entry keeps the upstream prompt. See
 docs/boot-modes.md.
+
+This is the realistic path; its terminal (foot) OCRs less reliably than the
+console, so `install_from_live_via_tty_reboot.py` is kept as the deterministic
+reference. Nothing here waits on a stopwatch: each stage polls the screen with
+wait_for() and only proceeds once the expected text is visible.
 
 Usage:
     test/live.d/install_from_live_reboot.py [path/to/live.iso]
@@ -38,20 +43,21 @@ def main():
                    check=True, stdout=subprocess.DEVNULL)
 
     vm = VM("Omarchy Live install-from-live", run_dir, isos=[iso], disks=[target])
+    # The GUI session stays US even though the wizard selects English (UK) — that
+    # only loadkeys a real console — so '@' is US Shift+2 here.
+    vm.layout = "us"
     vm.start()
     try:
-        print("== boot: waiting for the desktop ==", flush=True)
-        time.sleep(70)
+        print("== boot: waiting for the live desktop ==", flush=True)
+        # The desktop shows first-run notices; any of these means the session is up.
+        if not vm.wait_for("cheatsheet|Omarchy Menu|Learn Keybindings|Update System",
+                           300, "desktop"):
+            print("FAIL: live desktop never came up", flush=True)
+            return 1
 
-        print("== tty2 -> root -> omarchy-live-install ==", flush=True)
-        vm.key("ctrl", "alt", "f2")
-        time.sleep(8)
-        vm.key("ret")
-        time.sleep(2)
-        vm.type_text("root\n")
-        time.sleep(3)
-        vm.key("ret")  # empty password
-        time.sleep(3)
+        print("== desktop: Super+Return -> omarchy-live-install ==", flush=True)
+        vm.key("meta_l", "ret")          # opens + focuses foot
+        time.sleep(1)                    # keystroke pacing: let the window focus
         vm.type_text("omarchy-live-install\n")
 
         if not vm.wait_for("Linux by DHH", 240, "00-greeter"):
@@ -59,15 +65,16 @@ def main():
             return 1
         vm.key("ret")
 
-        # English (UK) is the second entry; first is English (US).
-        vm.wait_for("keyboard layout", 180, "01-keyboard")
+        # English (UK) is the second entry; first is English (US). Wait on a list
+        # item, not the heading (foot garbles headings like "keyboard layout").
+        vm.wait_for("English (US)|English (UK)|Dvorak", 180, "01-keyboard")
         vm.key("down")
-        time.sleep(0.5)
+        time.sleep(0.3)                  # keystroke pacing
         vm.key("ret")
 
         vm.wait_for("Username", 180, "02-username"); vm.type_text("omarchy\n")
         vm.wait_for("Password", 120, "03-password"); vm.type_text("omarchy\n")
-        vm.wait_for("Must match", 120, "04-password2"); vm.type_text("omarchy\n")
+        vm.wait_for("Must match|Confirm", 120, "04-password2"); vm.type_text("omarchy\n")
         vm.wait_for("Full name", 120, "05-fullname"); vm.type_text("Omarchy Test\n")
         vm.wait_for("Email address", 120, "06-email"); vm.type_text("test@omarchy.org\n")
         vm.wait_for("Hostname", 120, "07-hostname"); vm.type_text("omarchy-live\n")
