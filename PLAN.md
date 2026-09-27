@@ -109,12 +109,12 @@ Tasks:
 Tasks:
 - [x] `omarchy.mode=desktop|installer` kernel param wired through GRUB (UEFI) and syslinux (BIOS); efiboot entries kept in sync.
 - [x] Menu entries + help text added as **live-only overrides under `configs-live/`** (stock boot configs stay byte-identical to upstream), defaulting to the desktop.
-- [ ] In-session `omarchy-live-install` launcher (CLI + `.desktop`) that runs the stock configurator/orchestrator inside a terminal, reusing `/root/.automated_script.sh`. Implemented; end-to-end re-validation on the rebuilt ISO.
+- [x] In-session `omarchy-live-install` launcher (CLI + `.desktop`) runs the stock configurator/orchestrator inside a terminal (validated in QEMU).
 - [ ] Launcher guard (refuse the boot medium) + post-install "reboot now / keep exploring" choice.
 - [x] QEMU validation of both menu entries on a Phase 2 build (desktop → desktop; installer → installer welcome).
 - [ ] Installer-mode regression: `./bin/omarchy-iso-test` still passes on the live-fork build.
 
-**Acceptance:** all three paths verified in QEMU; installer regression suite passes. (Menu + installer entry verified; launcher and the `omarchy-iso-test` regression outstanding.)
+**Acceptance:** all three paths verified in QEMU; installer regression suite passes. (All three paths verified; the `omarchy-iso-test` installer regression is outstanding.)
 
 ### Phase 3 — Persistence
 

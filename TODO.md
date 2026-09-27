@@ -47,7 +47,7 @@ when **validated** (built/booted/measured), not when merely coded.
 - [x] Live-only boot-menu overrides under `configs-live/`; stock boot configs stay byte-identical to upstream
 - [x] Both menu entries validated in QEMU: desktop → Omarchy desktop; installer → stock installer welcome
 - [x] SDDM started from a desktop-only unit (`omarchy-live-session.service`) so installer mode keeps tty1 — three QEMU-found bugs fixed: SDDM `Conflicts=getty@tty1`, `enable-services.sh` re-enabling SDDM via the `display-manager` alias, and the launcher's `/root` (0750) check running before sudo
-- [ ] Install-from-live launcher end-to-end (starts the stock installer in a terminal; re-validating on the rebuilt ISO)
+- [x] Install-from-live launcher starts the stock installer from the desktop terminal (evidence: `docs/images/phase2/install-from-live.png`; full disk install not run)
 - [ ] Installer-mode regression: `./bin/omarchy-iso-test` passes on the live-fork build
 - [ ] Install-target guard (refuse the boot medium) + post-install reboot choice
 

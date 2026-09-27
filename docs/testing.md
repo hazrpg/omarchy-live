@@ -141,6 +141,7 @@ Live-only boot-menu overrides under `configs-live/`; the stock boot configs are 
 | `boot-menu.png` | GRUB menu: Omarchy Live — Desktop (default), Omarchy Installer, installer-speech |
 | `live-desktop.png` | the desktop entry boots to the Omarchy desktop |
 | `installer-welcome.png` | the installer entry boots to the stock installer welcome |
+| `install-from-live.png` | `Super+Return` → `omarchy-live-install` runs the stock installer in the live session |
 | `installer-tty1-dead.png` | the first installer bug: `getty@tty1` inactive, no configurator |
 
 - **Desktop entry** (`omarchy.mode=desktop`, default): boots to the Omarchy desktop — validated in QEMU.
@@ -148,7 +149,7 @@ Live-only boot-menu overrides under `configs-live/`; the stock boot configs are 
   1. `sddm.service` declares `Conflicts=getty@tty1.service` and is pulled into `graphical.target` via its `display-manager` alias, so conditioning SDDM out of the installer entry still stopped `getty@tty1` — the installer entrypoint never ran.
   2. Our config group runs upstream `enable-services.sh`, which does `systemctl enable sddm.service` and recreated that alias. Fixed by starting SDDM from a desktop-only unit (`omarchy-live-session.service`) and deleting the alias after the config group runs.
   3. The in-session launcher checked `/root/.automated_script.sh` before escalating; `/root` is 0750, so the `live` user saw it as missing. Fixed by checking as root.
-- **Install-from-live launcher**: implemented; re-validating the fixed launcher on the rebuilt ISO.
+- **Install-from-live launcher**: validated — from the desktop, `Super+Return` then `omarchy-live-install` opens the stock installer wizard in the terminal (`install-from-live.png`). The install-target guard and the post-install reboot choice remain TODO; a full disk install has not been run.
 
 ### Diagnosing a live guest under QEMU
 
