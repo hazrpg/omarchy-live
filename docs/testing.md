@@ -12,8 +12,7 @@ How we verify the live ISO at every layer. Upstream's harness is reused wherever
 | **Build smoke** | The ISO builds reproducibly from a clean checkout | `./bin/omarchy-iso-make` (+ CI in Phase 4) | ~20–60 min |
 | **Boot smoke** | The ISO boots in a VM at all | `./bin/omarchy-iso-boot release/*.iso` | minutes |
 | **Installer regression** | Stock install flow still works (our #1 invariant) | `./bin/omarchy-iso-test release/*.iso` — OCR-driven headless VM install + acceptance suite | ~20–40 min |
-| **Live desktop acceptance** (planned `./test/live`) | Live root boots to a working desktop | Reuse the QMP screendump + OCR machinery from `bin/omarchy-iso-test`; assert session up, shell running, terminal opens | minutes |
-| **Persistence** (planned `test/live.d/persistence-*`) | Marker files survive/don't survive reboots; discovery handles absent devices | QEMU with a virtual persistence disk; scripted reboots | minutes |
+| **Live tests** (`test/live.d/*.py`) | Live-specific behaviour: install-from-live reboot choice; partition persistence across reboots | QEMU + QMP screendump + OCR — see [`test/live.d/README.md`](../test/live.d/README.md) | minutes |
 | **Integration scenarios** (`./test/integration`) | Installed-system behaviours (e.g. factory reset) | Upstream scenarios under `test/integration.d/` | long |
 | **Hardware matrix** | Real GPUs, firmware, keyboards, T2 Macs | Manual runs on real machines; results recorded below | days |
 
@@ -214,6 +213,24 @@ QEMU matrix — three boots with a 6 GB ext4 disk (`LABEL=OMARCHY-PERSIST`) atta
 Evidence in [`docs/images/phase3/`](images/phase3/): `persistent-overlay-on-device.png`, `persistent-by-label.png`, `persistent-marker-survives.png`, `ephemeral-tmpfs.png`, `ephemeral-marker-absent.png`.
 
 Test recipe (`/tmp`; not committed): headless QEMU (UEFI OVMF, q35, KVM, `-vga std`, `-display none` + QMP), second disk `qemu-img create -f raw persist.img 6G && mkfs.ext4 -L OMARCHY-PERSIST persist.img`, `send-key` sequences to pick the menu entry, then screendumps of `findmnt`/`ls`. **Send menu keys only after the GRUB menu appears** (~9 s): keys sent before it are ignored and the default (ephemeral) entry boots — the first matrix run failed exactly this way. Text was extracted from the frames with `tesseract` inside the Arch container (no host `tesseract`).
+
+## Committed live tests (`test/live.d/`)
+
+The live-specific QEMU tests live in [`test/live.d/`](../test/live.d/) as Python scripts (prerequisites and the full env reference are in its README):
+
+| Script | Proves | Result |
+| --- | --- | --- |
+| `install_from_live_reboot.py` | `omarchy-live-install` completes from a live session and the finish screen offers **Keep exploring / Reboot now** | ✅ 2026-09-27 — `test-runs/live-install-from-live/`; evidence [`docs/images/phase2/reboot-choice.png`](images/phase2/reboot-choice.png) |
+| `persistence_matrix.py` | On a partition ISO: overlay lands on the `OMARCHY-PERSIST` disk, the marker survives a reboot, and the ephemeral entry stays on tmpfs | Python port of the validated matrix (Phase 3 above) |
+
+Both share `lib_qemu.py` (QMP client, pluggable OCR, `wait_for`). OCR is pluggable because this dev host has no `tesseract` — delegate it to a container:
+
+```bash
+export OMARCHY_LIVE_OCR='docker exec -i omarchy-iso-test bash -c \
+  "magick ppm:- -colorspace gray -negate -resize 150% png:- | tesseract stdin - --psm 6 2>/dev/null"'
+```
+
+`install_from_live_reboot.py` drives the wizard from a **console TTY** (Ctrl+Alt+F2 → root → `omarchy-live-install`) rather than the desktop's foot window: full-screen console text OCRs reliably, whereas the GUI window did not (the heading "keyboard layout" came back as "elect K ard layout"). It selects English (UK).
 
 ## Boot matrix (per release candidate)
 

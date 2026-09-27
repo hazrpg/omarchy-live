@@ -10,6 +10,10 @@ iso_application="Omarchy Installer"
 if [[ ${OMARCHY_ISO_LIVE:-0} == 1 ]]; then
   iso_application="Omarchy Live (unofficial)"
   iso_publisher="Omarchy Live (unofficial community project)"
+  # Branding: the medium's volume label must read as the unofficial project
+  # (docs/branding-legal.md). The live artifact also gets a -live filename
+  # suffix from bin/omarchy-iso-make, so iso_name stays the upstream base.
+  iso_label="OMARCHY_LIVE_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"
 fi
 iso_version="$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y.%m.%d)"
 install_dir="arch"

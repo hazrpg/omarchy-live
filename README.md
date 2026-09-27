@@ -21,9 +21,9 @@ A live ISO adds:
 - **VM-safe exploration** — no partitioning, no dual-boot gymnastics, no bootloader risk.
 - **Demos, demos stations, rescue-ish use** — boot a beautiful, working desktop on almost anything.
 
-## What you'll get (planned)
+## What you get
 
-One ISO, several boot paths (final naming is part of Phase 2):
+One ISO, several boot paths:
 
 | Boot menu entry | What it does | Kernel param |
 | --- | --- | --- |
@@ -36,15 +36,15 @@ Persistence is a **build-time choice** (ephemeral / partition / Ventoy), so you 
 
 ## Status
 
-Building and working: Phases 0–2 are validated in QEMU, and Phase 3 partition persistence is validated in QEMU. No public release yet.
+Building and working: Phases 0–2 are validated in QEMU, and Phase 3 partition persistence is validated in QEMU. No public release yet — build from source (below) until one is published.
 
 | Phase | Description | Status |
 | --- | --- | --- |
 | 0 | Baseline: fork upstream, build the stock ISO locally, verify in QEMU | ✅ 2026-09-27 |
 | 1 | Spike: boot the Omarchy desktop from the live root | ✅ 2026-09-27 |
-| 2 | Boot modes: desktop / installer / install-from-live menu | ✅ 2026-09-27 (install-target guard pending) |
+| 2 | Boot modes: desktop / installer / install-from-live menu | ✅ 2026-09-27 |
 | 3 | Persistence: ephemeral / partition / Ventoy | 🚧 partition ✅ in QEMU 2026-09-27; Ventoy pending |
-| 4 | CI: GitHub Actions build workflow + release tooling | ⏳ planned |
+| 4 | CI: GitHub Actions build workflow + release tooling | 🚧 workflow added; first CI run pending |
 | 5 | Hardening: hardware matrix, docs, branding | ⏳ planned |
 | 6 | Stretch: aarch64, encrypted persistence, more | ⏳ future |
 
@@ -64,20 +64,23 @@ Full details in **[PLAN.md](PLAN.md)**.
 | [docs/branding-legal.md](docs/branding-legal.md) | Trademark, licensing, and naming rules for this project |
 | [AGENTS.md](AGENTS.md) | Working rules for AI agents (and humans) in this repo |
 
-## Building (planned interface)
-
-> The flags below are the proposed interface; they will be finalised in Phase 2 and are not implemented yet.
+## Building
 
 ```bash
-# One-time: clone the fork (this repo will become a fork of omacom/omarchy-iso)
+# Clone the fork
 git clone <this-repo> && cd omarchy-live
 
-# Build a live ISO (ephemeral, desktop + installer modes)
+# Ephemeral live ISO (desktop default + installer entry)
 ./bin/omarchy-iso-make --live
 
-# Build a live ISO with partition persistence support
+# Live ISO whose boot menu also offers a persistent Desktop entry
 ./bin/omarchy-iso-make --live --persistence=partition
+
+# Stock upstream installer ISO (regression baseline, no live changes)
+./bin/omarchy-iso-make
 ```
+
+The same variants build in CI via [`.github/workflows/build-iso.yml`](.github/workflows/build-iso.yml) (manual dispatch).
 
 Requirements:
 
@@ -86,25 +89,43 @@ Requirements:
 - **QEMU 8+** for local testing (optional but strongly recommended)
 - An ~8 GB USB stick to write the resulting ISO (size estimate — the live variant carries the full desktop)
 
+## Flash and boot
+
+1. **Get an ISO** — build one (above) or download a release artifact. Verify it against `SHA256SUMS`.
+2. **Write it to a USB stick (≥ 8 GB). This erases the stick.** Use the whole device, not a partition:
+   ```bash
+   sudo dd if=omarchy-live-*.iso of=/dev/sdX bs=4M status=progress oflag=sync
+   ```
+   (`balenaEtcher` and `caligula` work too.)
+3. **Boot it.** **Secure Boot must be off** (the media is unsigned, same as upstream). GRUB defaults to **Omarchy Live — Desktop** after 15 s; choose **Omarchy Installer** to go straight to the installer, or boot the desktop and run `sudo omarchy-live-install` later.
+
+### Persistence setup (partition builds only)
+
+1. Flash the ISO as above.
+2. Add an `OMARCHY-PERSIST` partition in the free space after the image:
+   ```bash
+   sudo bin/omarchy-live-usb-persist /dev/sdX
+   ```
+   *(Implemented and unit-checked; not yet validated on real hardware.)*
+3. Boot **Omarchy Live — Desktop (persistent)**. Changes now survive reboots; the plain Desktop entry stays ephemeral.
+
+Reset by deleting `persistent_<isolabel>/` from that partition. **The overlay is unencrypted** — shell history, SSH keys and tokens are stored in plaintext. See [docs/persistence.md](docs/persistence.md).
+
 ## Repository layout
 
-Current (docs phase):
+A fork of [`omacom/omarchy-iso`](https://github.com/omacom/omarchy-iso): upstream's layout (`bin/`, `builder/`, `configs/`, `test/`) plus our live additions in clearly separated directories.
 
 ```
 .
-├── README.md               ← you are here
-├── AGENTS.md               ← agent/human working rules
-├── PLAN.md                 ← master plan
-└── docs/
-    ├── architecture.md
-    ├── boot-modes.md
-    ├── branding-legal.md
-    ├── persistence.md
-    ├── testing.md
-    └── upstream-research.md
+├── README.md / AGENTS.md / PLAN.md / TODO.md
+├── bin/                     upstream tools + omarchy-live-boot, omarchy-live-usb-persist
+├── builder/build-iso.sh     upstream builder (+ live package overlay, persistence injection)
+├── configs/                 upstream archiso profile (stock boot configs stay untouched)
+├── configs-live/            live-only boot menu, provisioning, launcher, SDDM session unit
+├── configs-live-persist/    initramfs persistence hook + persistent boot entries
+├── test/                    upstream tests (unit, integration)
+└── docs/                    project docs
 ```
-
-Later (after Phase 0), this repo becomes a fork of [`omacom/omarchy-iso`](https://github.com/omacom/omarchy-iso), keeping upstream's layout (`bin/`, `builder/`, `configs/`, `test/`) with our live additions in clearly separated directories so upstream merges stay cheap.
 
 ## Credits
 

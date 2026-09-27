@@ -49,7 +49,8 @@ when **validated** (built/booted/measured), not when merely coded.
 - [x] SDDM started from a desktop-only unit (`omarchy-live-session.service`) so installer mode keeps tty1 — three QEMU-found bugs fixed: SDDM `Conflicts=getty@tty1`, `enable-services.sh` re-enabling SDDM via the `display-manager` alias, and the launcher's `/root` (0750) check running before sudo
 - [x] Install-from-live launcher starts the stock installer from the desktop terminal (evidence: `docs/images/phase2/install-from-live.png`; full disk install not run)
 - [x] Installer-mode regression: `./bin/omarchy-iso-test` **passes on the live ISO** (2026-09-27) — `--install-only` drove the Installer entry through the full wizard (all 14 phases `ok`) and the full acceptance suite passed (26 shortcuts + every `acceptance.d` group, 95 s) via an Arch container + `--boot-entry 2`. See `docs/testing.md`.
-- [ ] Install-target guard (refuse the boot medium) + post-install reboot choice
+- [x] Install-target guard: confirmed the stock configurator already excludes the boot medium (`disk_form`/`get_root_disk` filter the boot disk out of the picker); loop/Ventoy hardening is folded into Phase 3
+- [x] Post-install reboot choice ("Keep exploring" / "Reboot now") in install-from-live: implemented and **validated in QEMU 2026-09-27** — `test/live.d/install_from_live_reboot.py` PASS (evidence `docs/images/phase2/reboot-choice.png`)
 
 ## Phase 3 — persistence
 
@@ -64,9 +65,9 @@ when **validated** (built/booted/measured), not when merely coded.
 
 ## Next up (from PLAN.md)
 
-- [ ] Phase 2 leftovers: install-target guard, post-install reboot choice
+- [ ] Phase 2 leftovers: post-install reboot-choice validation (install-target guard confirmed present)
 - [ ] Phase 3 leftovers: Ventoy mode, exFAT file-based discovery, real-hardware persistence
-- [ ] Phase 4: GitHub Actions ISO build workflow
+- [ ] Phase 4: CI workflow implemented (`build-iso.yml`); needs a first CI run + offline-mirror cache strategy
 - [ ] Phase 5: hardware matrix, stock-vs-T2 kernel decision, size/branding pass, user docs
 
 ## Known issues / debts
@@ -88,3 +89,4 @@ when **validated** (built/booted/measured), not when merely coded.
 - [x] Phase 0: stock ISO builds (6.21 GB, 8m25s) and boots to greeter → configurator in QEMU
 - [x] Unit-suite runner for non-Arch hosts (Arch container recipe) documented and green
 - [x] Headless QEMU boot harness (QMP screendumps + key injection) for repeatable boot tests
+- [x] Committed live QEMU tests under `test/live.d/`: `install_from_live_reboot.py` (Phase 2 reboot choice, validated) + `persistence_matrix.py` (Phase 3) + shared `lib_qemu.py`

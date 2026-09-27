@@ -42,7 +42,7 @@ A device formatted ext4 and labelled `OMARCHY-PERSIST` (created by `bin/omarchy-
 ```
 /                        (ext4, LABEL=OMARCHY-PERSIST)
 └── persistent_<isolabel>/
-    └── <arch>/          e.g. persistent_OMARCHY_202609/x86_64
+    └── <arch>/          e.g. persistent_OMARCHY_LIVE_202609/x86_64
         ├── upperdir/    # everything you changed: /home, /etc, /var, packages …
         └── workdir/     # overlay work dir (same filesystem)
 ```

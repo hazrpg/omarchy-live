@@ -63,11 +63,14 @@ Implemented (Phase 2):
 - It re-runs the **stock** configurator → dashboard → orchestrator end to end (`/root/.automated_script.sh` with `OMARCHY_LIVE_INSTALL=1`); nothing is reimplemented. `sudo` is passwordless for the live user.
 - If not root it re-execs itself under `sudo`; the wizard then runs in the terminal exactly as it does on tty1.
 
-Not yet implemented (tracked in `TODO.md`):
+Install-target guard: the stock configurator **already excludes the boot medium** — `disk_form()` resolves `/run/archiso/bootmnt` up to its whole disk (`get_root_disk`) and filters that device out of the picker, so a normally `dd`'d USB is never offered as a target. Hardening the loop/loopback case (Ventoy file boot) is folded into the Phase 3 Ventoy work.
 
-- Guard: refuse to select the medium we booted from as the install target, and warn loudly on any disk that looks like the live USB.
-- After a successful install: offer "Reboot now" / "Keep exploring" instead of the stock reboot prompt (the session stays usable until the user accepts).
-- Verify interactions: SDDM/logind vs. the installer's partitioning steps; logind's reaction to the installer unmounting devices; offline mirror availability from the squashfs during install.
+Post-install reboot choice (implemented 2026-09-27, validation pending): when `OMARCHY_LIVE_INSTALL=1` the dashboard's finish screen offers **Keep exploring** (default) / **Reboot now** via `gum choose`, instead of the stock single "Reboot Now" confirm. Choosing to stay exits the installer and leaves the live session running; the tty1 installer entry keeps the upstream prompt unchanged.
+
+Still to verify:
+
+- SDDM/logind vs. the installer's partitioning steps; logind's reaction to the installer unmounting devices; offline mirror availability from the squashfs during install.
+- The live reboot-choice prompt end to end (needs a rebuild + an install-from-live run).
 
 Design intent (unchanged): reuse the stock installer UI paid once at boot, keep the live session alive afterwards, and never let the user wipe the running medium by accident.
 

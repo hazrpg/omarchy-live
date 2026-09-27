@@ -110,7 +110,8 @@ Tasks:
 - [x] `omarchy.mode=desktop|installer` kernel param wired through GRUB (UEFI) and syslinux (BIOS); efiboot entries kept in sync.
 - [x] Menu entries + help text added as **live-only overrides under `configs-live/`** (stock boot configs stay byte-identical to upstream), defaulting to the desktop.
 - [x] In-session `omarchy-live-install` launcher (CLI + `.desktop`) runs the stock configurator/orchestrator inside a terminal (validated in QEMU).
-- [ ] Launcher guard (refuse the boot medium) + post-install "reboot now / keep exploring" choice.
+- [x] Install-target guard: the stock configurator already excludes the boot medium (`disk_form`/`get_root_disk`); Ventoy/loop hardening tracked under Phase 3.
+- [x] Post-install reboot choice for install-from-live ("Keep exploring" / "Reboot now"): implemented and validated in QEMU (`test/live.d/install_from_live_reboot.py`).
 - [x] QEMU validation of both menu entries on a Phase 2 build (desktop → desktop; installer → installer welcome).
 - [x] Installer-mode regression: `./bin/omarchy-iso-test` passes on the live ISO (Installer entry; full wizard + acceptance suite) — run in an Arch container, see `docs/testing.md`.
 
@@ -134,12 +135,12 @@ Tasks:
 **Goal:** build ISOs without a local Docker host; prepare for GitHub.
 
 Tasks:
-- [ ] `.github/workflows/build-iso.yml` modelled on upstream's `nightly-build.yml` (privileged nested Docker on an Ubuntu runner): inputs for variant/persistence/ref; artifact upload.
-- [ ] Release flow: versioning, checksums; signing optional (upstream uses 1Password — decide our own policy).
+- [x] `.github/workflows/build-iso.yml` modelled on upstream's `nightly-build.yml` (privileged nested Docker on an Ubuntu runner): `workflow_dispatch` inputs for variant (live/stock) and persistence; a unit-suite gate; ISO + `SHA256SUMS` artifact upload. *Implemented; first CI run pending (cannot be exercised without pushing to GitHub).*
+- [ ] Release flow: versioning, checksums; signing optional (upstream uses 1Password — decide our own policy). (Checksums are generated in the workflow; versioning/signing still open.)
 - [ ] Cache strategy for the offline mirror to keep CI builds tolerable.
 - [ ] README badge/status once green.
 
-**Acceptance:** workflow produces a bootable live ISO artifact from a clean checkout.
+**Acceptance:** workflow produces a bootable live ISO artifact from a clean checkout. (Steps mirror the locally-validated build; needs a live CI run to confirm.)
 
 ### Phase 5 — Hardening, hardware matrix, docs
 
@@ -195,7 +196,7 @@ Tasks:
 | M2 | Live desktop boots in QEMU | 1 | ✅ 2026-09-27 |
 | M3 | Three boot paths on one ISO | 2 | ✅ 2026-09-27 |
 | M4 | Persistence (partition + Ventoy) validated | 3 | ⏳ partition ✅ 2026-09-27; Ventoy pending |
-| M5 | CI builds a live ISO artifact | 4 | ⏳ |
+| M5 | CI builds a live ISO artifact | 4 | 🚧 workflow added; first CI run pending |
 | M6 | First public test ISO (unofficial release post) | 5 | ⏳ |
 
 ## 10. Immediate next actions

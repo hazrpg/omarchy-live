@@ -22,14 +22,16 @@ Rules and context for naming, labelling, and distributing this project. **Not le
 
 ## Concrete metadata guidance
 
-| Field | Proposed value |
+Implemented in `configs/profiledef.sh` (live branch), 2026-09-27; a stock build keeps upstream's values.
+
+| Field | Value (live builds) |
 | --- | --- |
-| `iso_name` | `omarchy-live` |
+| `iso_name` | `omarchy` (upstream base); the release artifact is renamed to `…-live.iso` by `bin/omarchy-iso-make`, so the name is not doubled |
 | `iso_label` | `OMARCHY_LIVE_YYYYMM` |
 | `iso_publisher` | `Omarchy Live (unofficial community project)` |
-| `iso_application` | `Omarchy Live — unofficial live desktop for Omarchy` |
+| `iso_application` | `Omarchy Live (unofficial)` |
 | README/title | "Omarchy Live" + prominent unofficial disclaimer (already in `README.md`) |
-| Boot menu title | `Omarchy Live — Desktop` / `Omarchy Live — Installer` |
+| Boot menu title | `Omarchy Live — Desktop` / `Omarchy Installer` |
 
 ## Distribution questions to settle before M6
 

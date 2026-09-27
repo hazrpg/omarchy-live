@@ -776,6 +776,23 @@ reboot_prompt() {
   # gum allows. FINISH_HEIGHT budgets for the same three rows.
   printf '%s%d;1H%s' "$CSI" "$((FINISH_TOP_ROW + LOGO_HEIGHT + 2))" "$CLEAR_LINE" >"$TTY_PATH"
 
+  # In-session install (install-from-live): the live desktop is still usable, so
+  # offer a real choice rather than the single "Reboot Now" confirmation. The
+  # default is to stay, so a stray Enter never reboots a session the user is
+  # still exploring. The tty1 installer entry does not set OMARCHY_LIVE_INSTALL,
+  # so it keeps the upstream prompt untouched. Returning non-zero means "do not
+  # reboot" at the call site, but the caller reboots on success, so staying exits
+  # cleanly here instead.
+  if [[ ${OMARCHY_LIVE_INSTALL:-0} == 1 ]]; then
+    local choice
+    choice=$(gum choose \
+      --header "Omarchy is installed. Reboot to start using it, or keep exploring this live session." \
+      "Keep exploring" \
+      "Reboot now" <"$TTY_PATH" 2>"$TTY_PATH") || true
+    [[ $choice == "Reboot now" ]] || exit 0
+    return 0
+  fi
+
   prompt_pad=$(( ( $(term_cols) - 18 ) / 2 ))
   (( prompt_pad < 0 )) && prompt_pad=0
   gum confirm \
