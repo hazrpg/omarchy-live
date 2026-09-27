@@ -132,6 +132,29 @@ QEMU recipe used: UEFI OVMF, `-machine q35,accel=kvm -m 8192`, **`-vga std`**, Q
 
 **QEMU-only quirk (not a product bug):** `-device virtio-vga` and `-device virtio-vga-gl -display gtk,gl=on` both render black on this host; `-vga std` renders correctly. Guest userspace is healthy either way (tty2 shows a normal getty login). Use `-vga std` for VM testing; revisit in Phase 5.
 
+## Phase 2 — boot modes & menu (2026-09-27)
+
+Live-only boot-menu overrides under `configs-live/`; the stock boot configs are untouched. Evidence in [`docs/images/phase2/`](images/phase2/):
+
+| Screenshot | Shows |
+| --- | --- |
+| `boot-menu.png` | GRUB menu: Omarchy Live — Desktop (default), Omarchy Installer, installer-speech |
+| `live-desktop.png` | the desktop entry boots to the Omarchy desktop |
+| `installer-tty1-dead.png` | the installer-mode bug: `getty@tty1` inactive, no configurator |
+
+- **Desktop entry** (`omarchy.mode=desktop`, default): boots to the Omarchy desktop — validated in QEMU.
+- **Installer entry** (`omarchy.mode=installer`): the first attempt gave a black screen. Guest diagnosis showed `getty@tty1.service` was `inactive (dead)`, so `/root/.automated_script.sh` never ran. Root cause: `sddm.service` declares `Conflicts=getty@tty1.service` and is pulled into `graphical.target` through its `display-manager` alias — conditioning SDDM out of the installer entry still stopped tty1. Fix: start SDDM from a desktop-only unit (`omarchy-live-session.service`) instead of enabling it as `display-manager.service`. Re-validation runs on the rebuilt ISO.
+
+### Diagnosing a live guest under QEMU
+
+`bin/omarchy-live-boot` captures pixels only (no serial console on the kernel cmdline). When a live system boots but misbehaves, drive a root shell over QMP and read the guest directly — this is how the installer-mode bug above was found:
+
+1. Boot with the harness (`KEEP=1` leaves the VM running) or a one-off launch.
+2. `Ctrl+Alt+F2` to a getty and log in as `root` (empty password on the live medium).
+3. Inspect: `systemctl status getty@tty1`, `journalctl -b`, `pgrep -af configurator`, `cat /var/log/omarchy-install.log`, `systemctl is-active plymouth-quit display-manager`.
+
+QMP `send-key` takes QEMU qcodes (`ctrl`/`alt`, **not** `ctrl_l`; `spc` for space; `ret`; `down`; `meta_l`), and text is typed one qcode at a time.
+
 ## Boot matrix (per release candidate)
 
 | Axis | Values | Notes |
