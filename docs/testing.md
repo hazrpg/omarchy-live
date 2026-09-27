@@ -2,7 +2,7 @@
 
 How we verify the live ISO at every layer. Upstream's harness is reused wherever possible — the more we lean on it, the cheaper our fork stays.
 
-> Status: design. Commands below are upstream's until Phase 0 lands the fork; our additions are marked planned.
+> Status: Phase 0 in progress. Commands below are upstream's and run from this fork; validated items are marked as they land (see measured numbers below).
 
 ## Test layers
 
@@ -22,6 +22,36 @@ Notes:
 - `bin/omarchy-iso-test` drives the *real* wizard/install via QMP screendumps + OCR, and then boots the installed system to run Omarchy's in-guest acceptance suite (`test/acceptance` in the omarchy repo). It can reuse a base image (`--install-only` / `--reuse-base`) — exploit that for fast iteration.
 - Artifacts land under `test-runs/<iso>/runs/<timestamp>/` (screenshots + serial + install logs) and `test-runs/<iso>-integration/…`. These directories are git-ignored.
 - If the harness needs extra host tools (QEMU, OCR, image viewer), record them here when confirmed — `bin/omarchy-iso-test` does its own dependency checks and is the source of truth.
+
+### Unit suite on non-Arch hosts
+
+`./test/all` runs natively on Arch/Omarchy. On other distros two environmental gaps appear (both validated on Ubuntu 24.04, 2026-09-27):
+
+- Python discovery is shadowed by the **stdlib `test` package** that Debian/Ubuntu ship (Arch's Python doesn't), so `test/unit/test_*.py` fails to import.
+- `test_keyboard.py` exercises the **real** `localectl` (via `systemd-localed`) and `systemd-firstboot`, needing `kbd` keymaps and a systemd bus.
+
+The whole suite runs **green in an Arch container**, which is also the closest thing to the live environment (validated 2026-09-27):
+
+```bash
+docker run --rm -v "$PWD:/repo:ro" archlinux/archlinux:latest bash -c '
+  set -e
+  pacman -Sy --noconfirm --needed kbd python gum dbus >/dev/null 2>&1
+  mkdir -p /run/systemd/system /run/dbus
+  dbus-daemon --system --fork --nopidfile
+  /usr/lib/systemd/systemd-localed >/tmp/localed.log 2>&1 &
+  sleep 1
+  useradd -m tester
+  cp -a /repo /home/tester/repo
+  chown -R tester:tester /home/tester/repo
+  su - tester -c "cd ~/repo && ./test/all"
+'
+```
+
+Notes:
+
+- **Non-root matters**: `cidata-load-test.sh` asserts that a copy into a `chmod 555` directory fails, which root bypasses.
+- Add `-v /path/to/omarchy:/omarchy-source:ro` to unlock the full keymap-coverage test, which otherwise skips (it reads the layout list from the Omarchy runtime's `setup-form.sh`).
+- Result: all shell tests pass; Python: `OK (skipped=1)` (the skip is the coverage test above).
 
 ## Local dev loop
 
