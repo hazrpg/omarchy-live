@@ -81,7 +81,7 @@ git clone <this-repo> && cd omarchy-live
 Requirements:
 
 - Linux x86_64 host with **Docker** (the build runs a privileged Arch container)
-- **≥ 50 GB free disk** — the build downloads Omarchy's full offline package mirror plus working directories
+- **Disk**: ~25–30 GB working space for a stock build, **40 GB recommended for the live variant** — the build downloads Omarchy's full offline package mirror and keeps uncompressed working copies, several times the ~6 GB final ISO. The heavy directories can be redirected off the build filesystem with `OMARCHY_ISO_CACHE_DIR` / `OMARCHY_ISO_WORK_DIR` / `OMARCHY_ISO_OUT_DIR` — see [docs/testing.md](docs/testing.md#build-directory-redirection).
 - **QEMU 8+** for local testing (optional but strongly recommended)
 - An ~8 GB USB stick to write the resulting ISO (size estimate — the live variant carries the full desktop)
 

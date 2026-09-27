@@ -46,6 +46,39 @@ Planned fast path for live-mode work once Phase 1 exists:
 
 Budget expectations to confirm in Phase 0: build wall time, cache effectiveness (`--no-cache` comparison), ISO size, QEMU boot time (ephemeral vs persistent).
 
+## Build directory redirection
+
+Upstream's build keeps heavy artifacts in two places that are easy to fill up: the mkarchiso **work directory inside the Docker container layer** (on the Docker filesystem) and the package cache in `~/.cache/omarchy`. This fork adds three environment variables (defaults preserve upstream behaviour):
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `OMARCHY_ISO_OUT_DIR` | `<repo>/release` | Where finished ISOs land |
+| `OMARCHY_ISO_CACHE_DIR` | `$HOME/.cache/omarchy` | Package / offline-mirror cache root |
+| `OMARCHY_ISO_WORK_DIR` | unset (container layer) | mkarchiso work directory |
+
+Dev-host setup (external SSD, LUKS-backed ext4 — must stay mounted for the whole build):
+
+```bash
+export OMARCHY_ISO_CACHE_DIR=$HOME/omarchy-build/cache
+export OMARCHY_ISO_WORK_DIR=$HOME/omarchy-build/work
+export OMARCHY_ISO_OUT_DIR=$HOME/omarchy-build/out
+```
+
+Notes:
+
+- The work directory is **emptied at the start of every build, inside the container** (its contents are root-owned, so a host-side clean would fail); it refuses to touch non-empty directories without a `.omarchy-live-work-dir` marker.
+- Docker still needs room for the base image, tooling and the profile tree (~10 GB transient) on its own filesystem.
+- To reclaim root-owned work-dir leftovers manually: `sudo rm -rf <work_dir>` or a throwaway container (`docker run --rm -v <work_dir>:/w archlinux/archlinux:latest rm -rf '/w/*' '/w/.[!.]*'`).
+- Every build should pass `--keep-pkg-cache` on hosts without `/var/cache/pacman/pkg` (skips an interactive sudo prompt).
+
+### Measured build numbers
+
+Recorded as Phase 0 runs happen (fill in with real values — don't estimate):
+
+| Build | Wall time | Work-dir peak | Cache size | ISO size | Notes |
+| --- | --- | --- | --- | --- | --- |
+| stock, first cold build | ⏳ | ⏳ | ⏳ | ⏳ | Phase 0 |
+
 ## Boot matrix (per release candidate)
 
 | Axis | Values | Notes |

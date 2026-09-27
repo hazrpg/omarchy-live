@@ -72,14 +72,14 @@ Details in [docs/architecture.md](docs/architecture.md).
 **Goal:** a known-good stock build and a safe place to iterate.
 
 Tasks:
-- [ ] Free ≥ 50 GB disk on the build host (current host has 28 GB — blocker).
-- [ ] Fork/clone `omacom/omarchy-iso` (`quattro`) into this repo; keep this `README.md`/`AGENTS.md`/`PLAN.md`/`docs/`.
-- [ ] Add `upstream` remote; document the sync workflow (already in `AGENTS.md`).
-- [ ] Build the stock ISO with `./bin/omarchy-iso-make`.
+- [x] Establish the fork: `main` now sits on `upstream/quattro` + our project commits.
+- [x] Add `upstream` remote; sync workflow documented (`AGENTS.md`).
+- [x] Solve build storage: heavy dirs redirected to an external SSD (`cache/`, `work/`, `out/`) via `OMARCHY_ISO_CACHE_DIR` / `OMARCHY_ISO_WORK_DIR` / `OMARCHY_ISO_OUT_DIR` (patched into `bin/omarchy-iso-make`, defaults unchanged). Docker's own layer still needs ~10 GB free on the Docker filesystem.
+- [ ] Build the stock ISO with redirected dirs; record wall time, peak disk, artifact size.
 - [ ] Boot it in QEMU (`./bin/omarchy-iso-boot`) and run `./test/all`.
 - [ ] Record disk/time/artifacts in `docs/testing.md`.
 
-**Acceptance:** stock ISO builds and boots to the upstream configurator in QEMU; unit tests pass; `git` history clean.
+**Acceptance:** stock ISO builds and boots to the upstream configurator in QEMU; unit tests pass.
 
 ### Phase 1 — Spike: Omarchy desktop in the live root (highest risk)
 
@@ -166,7 +166,7 @@ Tasks:
 | R5 | Persistence is not natively supported by archiso | Medium | Medium | Custom initramfs hook/systemd unit; label-based discovery; validate early; keep ephemeral default | 3 |
 | R6 | Upstream drift makes rebases painful | Medium | Medium | Small diff, new-file-first policy, "files we modify" list, stock-build smoke after every rebase | continuous |
 | R7 | Trademark/branding complaints | Low | High | Strict unofficial labelling, no upstream logos in metadata, attribution, review `docs/branding-legal.md` before release | 5 |
-| R8 | Build host disk (28 GB free now) | Certain | High | Free space + document ≥ 50 GB requirement; CI as fallback | 0 |
+| R8 | Build host disk: work dir lives in Docker storage on a nearly-full `/` | Certain | High | **Mitigated in Phase 0**: cache/work/out redirected to external SSD via `OMARCHY_ISO_*_DIR` env vars; work dir cleaned in-container; residual Docker-layer usage ~10 GB transient | 0 |
 | R9 | Secure Boot: upstream requires it off for install; live is unsigned too | High | Low | Document requirement; same expectation as upstream, no worse | 5 |
 
 ## 8. Open questions
@@ -197,7 +197,7 @@ Tasks:
 
 ## 10. Immediate next actions
 
-1. Free ≥ 50 GB on the build host (currently **28 GB** free — Phase 0 blocker; see risk R8).
-2. ~~`git init` this repo and commit the docs.~~ ✅ done (initial commit `docs: project plan, README, AGENTS.md and design docs`).
-3. Phase 0: clone `omacom/omarchy-iso` (quattro) as the fork base, wire `upstream`, build the stock ISO, boot it in QEMU.
+1. ✅ Build storage solved: heavy dirs redirected to `$HOME/omarchy-build/` (`cache/`, `work/`, `out/`); patched `bin/omarchy-iso-make` with `OMARCHY_ISO_{CACHE,WORK,OUT}_DIR` (defaults unchanged).
+2. ✅ Repo is now a proper fork: `main` = upstream/quattro + project commit (`prefork` branch keeps the old root commit).
+3. **In progress:** build the stock ISO (Phase 0 baseline) and boot it in QEMU.
 4. Phase 1 spike kickoff: live-root package list + desktop session experiment.

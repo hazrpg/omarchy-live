@@ -6,10 +6,11 @@ Read this file before making changes. It exists so parallel agents don't fight e
 
 ## Current repository status
 
-This repo is in the **docs phase**. It contains only `README.md`, `AGENTS.md`, `PLAN.md`, and `docs/`. There is no forked build system checked in yet.
+This repo is a **fork of `omacom/omarchy-iso`** (branch `quattro`): `main` contains upstream history plus our project commits (`README.md`, `AGENTS.md`, `PLAN.md`, `docs/`, and the build-dir redirect patch in `bin/omarchy-iso-make`). Live-mode implementation has not started.
 
+- Branch `prefork` holds the original docs-only root commit (local reference; delete once Phase 0 is verified).
 - Planning documents: `PLAN.md`, `docs/*.md` — keep them truthful and up to date as work lands.
-- When Phase 0 starts, this directory becomes a **fork of `omacom/omarchy-iso`** (branch `quattro`). See [PLAN.md](PLAN.md).
+- Upstream sync workflow: see below.
 
 ## Non-negotiable rules
 
@@ -27,7 +28,7 @@ This repo is in the **docs phase**. It contains only `README.md`, `AGENTS.md`, `
 | Live provisioning (user creation, config seeding) | new: `live/provisioning/` (name TBC in Phase 1) | Runs either at build-time in the mkarchiso container or at first live boot — decision in Phase 1 spike |
 | Live-only airootfs files (SDDM autologin, boot dispatcher) | `configs/airootfs/...` additions | New executables **must** be added to `file_permissions` in `configs/profiledef.sh` or they land mode 644 and won't run |
 | Boot mode plumbing | `configs/grub/`, `configs/syslinux/`, `configs/efiboot/` | Add entries for all firmware paths; keep `%INSTALL_DIR%` / `%ARCHISO_UUID%` placeholders |
-| Build orchestration | `bin/omarchy-iso-make`, `builder/build-iso.sh` | Add `--live` and `--persistence=...`; default behaviour stays upstream-stock so sync tests are trivial |
+| Build orchestration | `bin/omarchy-iso-make`, `builder/build-iso.sh` | Live flags (`--live`, `--persistence=…`); build-dir redirect env vars already added (`OMARCHY_ISO_{CACHE,WORK,OUT}_DIR`); default behaviour stays upstream-stock so sync tests are trivial |
 | Live-specific package selection | `builder/` package lists | Desktop packages go into the **live root**, not only the offline mirror |
 | Persistence | new initramfs hook / systemd unit | See `docs/persistence.md`; validate before claiming support |
 | Tests | `test/unit/`, `test/integration.d/`, new `test/live.d/` | Reuse the existing QMP screendump + OCR harness |
@@ -54,8 +55,11 @@ Planned additions (not implemented yet):
 
 Environment notes:
 
-- The build needs **Docker** (privileged container) and **≥ 50 GB free disk**.
+- The build needs **Docker** (privileged container) and disk: ~25–30 GB for a stock build, 40 GB recommended once the live variant lands.
+- Heavy build dirs can be redirected off the Docker filesystem: `OMARCHY_ISO_CACHE_DIR`, `OMARCHY_ISO_WORK_DIR`, `OMARCHY_ISO_OUT_DIR` (patched into `bin/omarchy-iso-make`; defaults preserve upstream behaviour). This dev host uses an external SSD — see [docs/testing.md](docs/testing.md#build-directory-redirection).
+- The external filesystem must stay mounted for the whole build; work-dir leftovers are root-owned by design and cleaned in-container at the next build.
 - Don't run privileged Docker builds concurrently with other disk-hungry work; builds are I/O heavy.
+- On hosts without a pacman package cache (e.g. Ubuntu), pass `--keep-pkg-cache` so the script skips its interactive `sudo rm -rf /var/cache/pacman/pkg/*`.
 - Record any new host dependency in `docs/testing.md`.
 
 ## Conventions
