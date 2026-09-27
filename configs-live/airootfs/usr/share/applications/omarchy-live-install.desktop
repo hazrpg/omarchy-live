@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Install Omarchy
+Comment=Install Omarchy to a disk from this live session
+Exec=foot -e omarchy-live-install
+Icon=system-software-install
+Terminal=false
+Categories=System;Settings;
+Keywords=install;omarchy;disk;

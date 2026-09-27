@@ -50,3 +50,12 @@ file_permissions=(
   ["/usr/local/bin/omarchy-upload-log"]="0:0:755"
   ["/var/cache/omarchy/mirror/offline/"]="0:0:775"
 )
+
+# Live-only executables (configs-live/airootfs). Guarded so stock builds keep
+# upstream's file_permissions exactly. The airootfs lint only scans
+# configs/airootfs, so live-only scripts are listed here by hand.
+if [[ ${OMARCHY_ISO_LIVE:-0} == 1 ]]; then
+  file_permissions+=(
+    ["/usr/local/bin/omarchy-live-install"]="0:0:755"
+  )
+fi

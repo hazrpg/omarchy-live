@@ -10,26 +10,31 @@
 #   - COLUMNS/LINES so gum picks up real terminal size
 set -euo pipefail
 
-[[ $(tty) == /dev/tty1 ]] || exit 0
-
 # ── Omarchy Live gate ────────────────────────────────────────────────────────
 # Live builds boot to the desktop; the installer runs only when a boot entry
 # asks for it (omarchy.mode=installer). Stock builds have no live marker, so
 # this whole block leaves them on the upstream installer path unchanged.
+#
+# The in-session launcher (omarchy-live-install) sets OMARCHY_LIVE_INSTALL=1 to
+# reuse this exact installer path from a desktop terminal: it skips the tty1
+# guard and the desktop default, but runs the same wizard and orchestrator.
 mode=installer
-if [[ -f /usr/share/omarchy-iso/live-mode ]]; then
-  mode=desktop
-fi
-for arg in $(</proc/cmdline); do
-  if [[ $arg == omarchy.mode=* ]]; then
-    mode="${arg#omarchy.mode=}"
+if [[ ${OMARCHY_LIVE_INSTALL:-0} != 1 ]]; then
+  [[ $(tty) == /dev/tty1 ]] || exit 0
+  if [[ -f /usr/share/omarchy-iso/live-mode ]]; then
+    mode=desktop
   fi
-done
-if [[ $mode != installer ]]; then
-  echo "The Omarchy Live desktop is starting."
-  echo "To install Omarchy, pick the installer entry in the boot menu, or run:"
-  echo "  sudo omarchy-iso-install"
-  exit 0
+  for arg in $(</proc/cmdline); do
+    if [[ $arg == omarchy.mode=* ]]; then
+      mode="${arg#omarchy.mode=}"
+    fi
+  done
+  if [[ $mode != installer ]]; then
+    echo "The Omarchy Live desktop is starting."
+    echo "To install Omarchy, pick the installer entry in the boot menu, or run:"
+    echo "  sudo omarchy-live-install"
+    exit 0
+  fi
 fi
 # ── end Omarchy Live gate ────────────────────────────────────────────────────
 

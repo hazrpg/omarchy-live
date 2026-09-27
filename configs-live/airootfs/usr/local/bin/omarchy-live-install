@@ -1,0 +1,23 @@
+#!/bin/bash
+#
+# Omarchy Live: install Omarchy to a disk from inside the running live desktop.
+#
+# The boot-entry installer mode and this launcher funnel through the same
+# upstream entry point (/root/.automated_script.sh), so the wizard, logging and
+# orchestrator are identical. The only difference is where it runs: the desktop
+# terminal on any tty, which that script learns from OMARCHY_LIVE_INSTALL=1.
+#
+# Usage (from a foot terminal in the live session):
+#   omarchy-live-install
+set -euo pipefail
+
+entry=/root/.automated_script.sh
+[[ -x $entry ]] || { echo "omarchy-live-install: $entry is missing" >&2; exit 1; }
+
+if [[ $EUID -ne 0 ]]; then
+  echo "Installing Omarchy needs root; re-running with sudo..."
+  exec sudo /bin/bash -c 'export OMARCHY_LIVE_INSTALL=1; exec /root/.automated_script.sh'
+fi
+
+export OMARCHY_LIVE_INSTALL=1
+exec "$entry"

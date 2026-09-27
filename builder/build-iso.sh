@@ -75,14 +75,24 @@ EOF
 
 if [[ ${OMARCHY_INSTALL_DEBUG:-} == "1" ]]; then
   touch "$build_cache_dir/airootfs/usr/share/omarchy-iso/install-debug"
-  {
+fi
+
+# Build provenance for every build (not just --debug): enough to identify the
+# source and channel behind an ISO after the fact. The installer's debug banner
+# and our bug reports both read this file.
+{
+  echo "built_at=$(date -Is)"
+  echo "ref=$OMARCHY_ISO_REF"
+  echo "mirror=$OMARCHY_MIRROR"
+  echo "live=${OMARCHY_ISO_LIVE:-0}"
+  echo "runtime_package=$OMARCHY_RUNTIME_PACKAGE"
+  echo "settings_package=$OMARCHY_SETTINGS_PACKAGE"
+  echo "nvim_package=$OMARCHY_NVIM_PACKAGE"
+  if [[ -d /archiso ]]; then
+    git -c safe.directory=/archiso -C /archiso rev-parse HEAD 2>/dev/null | sed 's/^/archiso_commit=/' || true
+  fi
+  if [[ ${OMARCHY_INSTALL_DEBUG:-} == "1" ]]; then
     echo "debug=1"
-    echo "built_at=$(date -Is)"
-    echo "ref=$OMARCHY_ISO_REF"
-    echo "mirror=$OMARCHY_MIRROR"
-    echo "runtime_package=$OMARCHY_RUNTIME_PACKAGE"
-    echo "settings_package=$OMARCHY_SETTINGS_PACKAGE"
-    echo "nvim_package=$OMARCHY_NVIM_PACKAGE"
     if [[ -d /omarchy-source ]]; then
       echo "omarchy_source=/omarchy-source"
       git -c safe.directory=/omarchy-source -C /omarchy-source rev-parse HEAD 2>/dev/null | sed 's/^/omarchy_commit=/' || true
@@ -93,8 +103,8 @@ if [[ ${OMARCHY_INSTALL_DEBUG:-} == "1" ]]; then
       git -c safe.directory=/omarchy-pkgs -C /omarchy-pkgs rev-parse HEAD 2>/dev/null | sed 's/^/omarchy_pkgs_commit=/' || true
       git -c safe.directory=/omarchy-pkgs -C /omarchy-pkgs status --short 2>/dev/null | sed 's/^/omarchy_pkgs_status=/' || true
     fi
-  } > "$build_cache_dir/airootfs/usr/share/omarchy-iso/build-info"
-fi
+  fi
+} > "$build_cache_dir/airootfs/usr/share/omarchy-iso/build-info"
 
 # When --local-source is in effect, build omarchy* from the mounted source
 # trees and drop them in the offline mirror. Otherwise pacman -Syw below
