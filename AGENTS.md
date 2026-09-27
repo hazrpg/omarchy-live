@@ -6,9 +6,10 @@ Read this file before making changes. It exists so parallel agents don't fight e
 
 ## Current repository status
 
-This repo is a **fork of `omacom/omarchy-iso`** (branch `quattro`): `main` contains upstream history plus our project commits (`README.md`, `AGENTS.md`, `PLAN.md`, `docs/`, and the build-dir redirect patch in `bin/omarchy-iso-make`). Live-mode implementation has not started.
+This repo is a **fork of `omacom/omarchy-iso`** (branch `quattro`): `main` contains upstream history plus our project commits (`README.md`, `AGENTS.md`, `PLAN.md`, `docs/`, the build-dir redirect patch in `bin/omarchy-iso-make`, and a temporary `apple-bcm-firmware` rename mapping in `builder/build-iso.sh` — drop that at rebase once upstream PR #196 merges).
 
-- Branch `prefork` holds the original docs-only root commit (local reference; delete once Phase 0 is verified).
+Phase 0 baseline is **verified** (2026-09-27): the stock ISO builds (6.21 GB, 8m25s with external build dirs) and boots in QEMU to the greeter and configurator; the unit suite runs green via the documented Arch-container runner (`docs/testing.md`). Live-mode implementation (Phase 1) has not started.
+
 - Planning documents: `PLAN.md`, `docs/*.md` — keep them truthful and up to date as work lands.
 - Upstream sync workflow: see below.
 

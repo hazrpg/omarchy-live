@@ -103,11 +103,14 @@ Notes:
 
 ### Measured build numbers
 
-Recorded as Phase 0 runs happen (fill in with real values — don't estimate):
+Measured, not estimated (2026-09-27, dev host: Ubuntu, 16 cores, KVM):
 
-| Build | Wall time | Work-dir peak | Cache size | ISO size | Notes |
+| Build | Wall time | Work dir (after) | Cache size | ISO size | Notes |
 | --- | --- | --- | --- | --- | --- |
-| stock, first cold build | ⏳ | ⏳ | ⏳ | ⏳ | Phase 0 |
+| stock (`quattro`, stable channel) | **8m25s** (01:32:29 → 01:40:54) | 13 GB | 4.4 GB | **6.21 GB** (5.8 GiB) | Second attempt — the first died on the `apple-bcm-firmware` rename before downloading the mirror, so some cache warmth. The blocker filesystem stayed at ~27 GB free: redirects kept all heavy bytes on the external SSD. SquashFS: 5.6 GB compressed (83.5% of 6.9 GB uncompressed); live root carries `linux-t2`. |
+
+Boot smoke (same day): UEFI QEMU (q35, KVM, 4 GB RAM, std VGA) → Omarchy greeter in **under 45 s**; Return → configurator wizard.
+Evidence: [`docs/images/phase0/`](images/phase0/) — `stock-greeter.png`, `stock-configurator.png`.
 
 ## Boot matrix (per release candidate)
 

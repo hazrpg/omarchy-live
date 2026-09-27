@@ -75,11 +75,11 @@ Tasks:
 - [x] Establish the fork: `main` now sits on `upstream/quattro` + our project commits.
 - [x] Add `upstream` remote; sync workflow documented (`AGENTS.md`).
 - [x] Solve build storage: heavy dirs redirected to an external SSD (`cache/`, `work/`, `out/`) via `OMARCHY_ISO_CACHE_DIR` / `OMARCHY_ISO_WORK_DIR` / `OMARCHY_ISO_OUT_DIR` (patched into `bin/omarchy-iso-make`, defaults unchanged). Docker's own layer still needs ~10 GB free on the Docker filesystem.
-- [ ] Build the stock ISO with redirected dirs; record wall time, peak disk, artifact size.
-- [ ] Boot it in QEMU (`./bin/omarchy-iso-boot`) and run `./test/all`.
-- [ ] Record disk/time/artifacts in `docs/testing.md`.
+- [x] Build the stock ISO with redirected dirs: 6.21 GB, 8m25s, 13 GB work dir / 4.4 GB cache on the external SSD.
+- [x] Boot it in QEMU: UEFI greeter in <45 s, Return → configurator wizard; unit suite green via the Arch-container runner.
+- [x] Record disk/time/artifacts in `docs/testing.md`.
 
-**Acceptance:** stock ISO builds and boots to the upstream configurator in QEMU; unit tests pass.
+**Acceptance:** ✅ met 2026-09-27. Also found and fixed (fork-level) the upstream `apple-bcm-firmware` rename that has broken upstream nightly builds since ~Sep 17 — see `docs/upstream-research.md`.
 
 ### Phase 1 — Spike: Omarchy desktop in the live root (highest risk)
 
@@ -185,19 +185,18 @@ Tasks:
 
 ## 9. Milestones
 
-| Milestone | Definition | Phase |
-| --- | --- | --- |
-| M0 | Docs scaffolding complete (this repo) | ✅ |
-| M1 | Stock ISO builds + boots locally | 0 |
-| M2 | Live desktop boots in QEMU | 1 |
-| M3 | Three boot paths on one ISO | 2 |
-| M4 | Persistence (partition + Ventoy) validated | 3 |
-| M5 | CI builds a live ISO artifact | 4 |
-| M6 | First public test ISO (unofficial release post) | 5 |
+| Milestone | Definition | Phase | Status |
+| --- | --- | --- | --- |
+| M0 | Docs scaffolding complete (this repo) | — | ✅ |
+| M1 | Stock ISO builds + boots locally | 0 | ✅ 2026-09-27 |
+| M2 | Live desktop boots in QEMU | 1 | ⏳ |
+| M3 | Three boot paths on one ISO | 2 | ⏳ |
+| M4 | Persistence (partition + Ventoy) validated | 3 | ⏳ |
+| M5 | CI builds a live ISO artifact | 4 | ⏳ |
+| M6 | First public test ISO (unofficial release post) | 5 | ⏳ |
 
 ## 10. Immediate next actions
 
-1. ✅ Build storage solved: heavy dirs redirected to `$HOME/omarchy-build/` (`cache/`, `work/`, `out/`); patched `bin/omarchy-iso-make` with `OMARCHY_ISO_{CACHE,WORK,OUT}_DIR` (defaults unchanged).
-2. ✅ Repo is now a proper fork: `main` = upstream/quattro + project commit (`prefork` branch keeps the old root commit).
-3. **In progress:** build the stock ISO (Phase 0 baseline) and boot it in QEMU.
-4. Phase 1 spike kickoff: live-root package list + desktop session experiment.
+1. ✅ Phase 0 complete (2026-09-27): fork established, build storage solved, stock ISO built (6.21 GB, 8m25s) and boot-verified in QEMU (greeter → configurator); unit suite green via the Arch-container runner. Measurements in `docs/testing.md`.
+2. **Phase 1 spike kickoff:** live-root package list + desktop session experiment (provisioning options A/B/C — see `docs/architecture.md`).
+3. Decide the live kernel posture (`linux-t2` vs stock `linux`) during the spike.

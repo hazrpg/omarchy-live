@@ -71,6 +71,7 @@ That "runs setup in the chroot" line is important: **provisioning outside a boot
 ## 6. Current upstream status (live notes)
 
 - **2026-09-27 — upstream nightly ISO builds are broken since ~Sep 17.** The `arch-mact2` repo dropped `apple-bcm-firmware` on 2026-09-16 in favour of `apple-bcm-firmware-fetcher` (which conflicts with, rather than replaces, the old name), so the offline-mirror download fails with `target not found: apple-bcm-firmware`. Upstream fix is [PR #196](https://github.com/omacom/omarchy-iso/pull/196) (open, unmerged as of this writing); our fork carries the same mapping in `builder/build-iso.sh` so it can be dropped at rebase once merged.
+- **2026-09-27 — cosmetic mkinitcpio hook error in the stock build.** pacman hook 16/24 fails building `/etc/mkinitcpio.d/linux.preset` (`/boot/vmlinuz-linux ... must be readable`) because the build removes stock `linux` while `omarchy-settings` ships the preset; the ISO still builds and boots fine (the live environment boots `linux-t2`). Believed pre-existing upstream; confirm against upstream logs when convenient.
 
 ## 7. Open unknowns (to resolve in Phase 1/3)
 
