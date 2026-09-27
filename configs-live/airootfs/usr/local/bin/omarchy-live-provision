@@ -48,9 +48,14 @@ chmod 0440 /etc/sudoers.d/90-live
 install -d -m 0755 /usr/share/omarchy-iso
 touch /usr/share/omarchy-iso/live-mode
 
-# 3) SDDM autologin config is shipped in /etc/sddm.conf.d/20-live-autologin.conf;
-#    enable the service the way `systemctl enable sddm` would.
-ln -sf /usr/lib/systemd/system/sddm.service /etc/systemd/system/display-manager.service
+# 3) SDDM autologin lives in /etc/sddm.conf.d/20-live-autologin.conf. Start SDDM
+#    from a desktop-only unit instead of enabling it as the global
+#    display-manager.service: that alias pulls SDDM into the graphical target,
+#    and its Conflicts=getty@tty1.service then kills the tty1 root autologin
+#    even when SDDM is conditioned out — starving installer mode of its tty.
+install -d -m 0755 /etc/systemd/system/multi-user.target.wants
+ln -sf /etc/systemd/system/omarchy-live-session.service \
+  /etc/systemd/system/multi-user.target.wants/omarchy-live-session.service
 
 # 4) System configuration: the install/config group minus snapper (snapshots are
 #    meaningless on squashfs media and its tools would fail in this chroot).

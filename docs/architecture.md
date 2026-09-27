@@ -100,7 +100,7 @@ How the live root gets a working `live` user + desktop. The Phase 1 spike evalua
 3. runs the upstream `install/config/*` group minus `snapper` (snapshots are meaningless on squashfs) + `install/login/sddm.sh`;
 4. runs `omarchy-provision-user --first-install` as `live`, with the AI/dev tool download (`install/user/mise.sh`) stubbed out on `PATH` so the build stays offline-fast — every tool installs on demand in the live session.
 
-The only boot-time unit is the SDDM mode guard (`sddm.service.d/10-live-mode.conf`): SDDM starts for desktop mode and is conditioned out when `omarchy.mode=installer` so the wizard owns the console. No first-boot provisioning wait.
+The only boot-time unit is `omarchy-live-session.service`: it starts SDDM (via `systemctl start sddm.service`) in desktop mode and is conditioned out when `omarchy.mode=installer`. SDDM is deliberately **not** enabled as the global `display-manager.service`, because that alias pulls it into the graphical target and its `Conflicts=getty@tty1.service` would then kill the tty1 root autologin even when SDDM is conditioned out — starving installer mode of its tty (found and fixed in QEMU, 2026-09-27). No first-boot provisioning wait.
 
 ### Option A — Pre-bake at build time (candidate preferred)
 

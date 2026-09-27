@@ -15,7 +15,7 @@ A single kernel parameter selects behaviour:
 Two extra bits make the three paths behave:
 
 - **In-session launcher**: `omarchy-live-install` sets `OMARCHY_LIVE_INSTALL=1`, which tells the same script to skip the tty1 guard and the desktop default and run the installer from the desktop terminal.
-- **Display manager guard**: `sddm.service.d/10-live-mode.conf` carries `ConditionKernelCommandLine=!omarchy.mode=installer`, so on the installer entry the wizard owns the console instead of racing SDDM/Hyprland for it.
+- **Display manager guard**: `omarchy-live-session.service` starts SDDM (via `systemctl start sddm.service`) when not in installer mode. SDDM is intentionally not enabled as the global `display-manager.service`: that alias pulls SDDM into the graphical target, and its `Conflicts=getty@tty1.service` then stops the tty1 root autologin even when SDDM itself is conditioned out — which left installer mode with a black screen and no installer (QEMU, 2026-09-27). Keeping SDDM out of the transaction in installer mode leaves tty1 to the stock installer.
 
 ## Menu design (implemented)
 

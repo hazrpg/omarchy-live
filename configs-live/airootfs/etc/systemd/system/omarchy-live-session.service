@@ -1,0 +1,21 @@
+# Omarchy Live: start the desktop session.
+#
+# SDDM is NOT wired as the global display-manager.service on live media. It
+# ships Conflicts=getty@tty1.service and is pulled into the graphical.target
+# transaction through that alias, so simply conditioning SDDM out of the
+# installer entry still stopped the root autologin on tty1 — leaving installer
+# mode with a black screen and no installer. Starting SDDM from this unit
+# instead keeps it out of the transaction entirely in installer mode, so tty1
+# is left to the stock installer.
+[Unit]
+Description=Omarchy Live desktop session
+ConditionKernelCommandLine=!omarchy.mode=installer
+After=systemd-user-sessions.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/bin/systemctl start sddm.service
+
+[Install]
+WantedBy=multi-user.target
