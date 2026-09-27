@@ -15,6 +15,22 @@ export OMARCHY_FIRST_INSTALL=1
 export OMARCHY_INSTALL_LOG_FILE=/var/log/omarchy-install.log
 export PATH=$OMARCHY_PATH/bin:/usr/local/bin:/usr/bin:/bin
 
+# 0) The runtime package depends on the Limine bootloader stack, which assumes
+#    an installed system with an ESP. On live media Limine's mkinitcpio wrapper
+#    (/usr/local/bin/mkinitcpio) and pacman hook shadow the standard ones: the
+#    wrapper builds the initramfs, then tries to deploy Limine, fails, and
+#    leaves /boot empty. Remove the shadowing pieces, restore the kernel (kernel
+#    packages ship only /usr/lib/modules/*/vmlinuz; the standard alpm hook is
+#    what copies it into /boot normally), and rebuild the archiso initramfs.
+rm -f /usr/local/bin/mkinitcpio
+rm -f /etc/pacman.d/hooks/90-mkinitcpio-install.hook
+rm -f /usr/share/libalpm/hooks/*limine*
+rm -f /etc/mkinitcpio.d/linux.preset
+module_dir=$(ls -d /usr/lib/modules/*/ | head -n1)
+rm -f /boot/vmlinuz-linux-t2
+cp -f "${module_dir}vmlinuz" /boot/vmlinuz-linux-t2
+/usr/bin/mkinitcpio -P || echo "Omarchy Live: warning: mkinitcpio -P reported errors" >&2
+
 # 1) The live user: passwordless, member of the usual groups, no password
 #    (SDDM autologins; sudo must not prompt in an ephemeral session).
 #    /etc/skel carries the full Omarchy desktop configs, so -m seeds them.
