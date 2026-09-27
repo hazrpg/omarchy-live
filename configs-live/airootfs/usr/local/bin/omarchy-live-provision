@@ -3,14 +3,21 @@
 #
 # Runs inside the pacstrap airootfs during the ISO build (see
 # zzz-live-provision.hook); everything it changes is baked into the squashfs.
-# This is the Phase 1 spike: it creates a usable live user and a minimal
-# Hyprland session so the ISO can boot to a graphical desktop. The full
-# Omarchy user provisioning (runtime configs, shell, agent setup) lands in
-# later Phase 1 work.
+# This mirrors what the installer does in the target chroot: the same system
+# config group and the same user provisioning, minus the pieces that only make
+# sense on an installed system (hardware setup, snapshots, bootloader).
 set -eu
+
+export OMARCHY_PATH=/usr/share/omarchy
+export OMARCHY_INSTALL=$OMARCHY_PATH/install
+export OMARCHY_INSTALL_USER=live
+export OMARCHY_FIRST_INSTALL=1
+export OMARCHY_INSTALL_LOG_FILE=/var/log/omarchy-install.log
+export PATH=$OMARCHY_PATH/bin:/usr/local/bin:/usr/bin:/bin
 
 # 1) The live user: passwordless, member of the usual groups, no password
 #    (SDDM autologins; sudo must not prompt in an ephemeral session).
+#    /etc/skel carries the full Omarchy desktop configs, so -m seeds them.
 if ! id live >/dev/null 2>&1; then
   useradd -m -G wheel,audio,video,render,input,storage,lp,optical,rfkill,network,power -s /bin/bash live
 fi
@@ -20,23 +27,44 @@ install -d -m 0755 /etc/sudoers.d
 printf 'live ALL=(ALL:ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/90-live
 chmod 0440 /etc/sudoers.d/90-live
 
-# 2) Services the session needs (systemd is not running here, so enable with
-#    symlinks the same way `systemctl enable` would).
-install -d -m 0755 /etc/systemd/system/multi-user.target.wants
-ln -sf /usr/lib/systemd/system/NetworkManager.service /etc/systemd/system/multi-user.target.wants/NetworkManager.service
+# 2) Marker that tells the boot-time installer entrypoint this medium boots to
+#    the desktop by default (see the gate in /root/.automated_script.sh).
+install -d -m 0755 /usr/share/omarchy-iso
+touch /usr/share/omarchy-iso/live-mode
 
-# 3) Desktop builds boot to the desktop, so the installer entrypoint must not
-#    run on tty1. Phase 2 replaces this removal with a mode dispatcher that
-#    still offers the installer from the boot menu and the desktop.
-rm -f /root/.automated_script.sh
+# 3) SDDM autologin config is shipped in /etc/sddm.conf.d/20-live-autologin.conf;
+#    enable the service the way `systemctl enable sddm` would.
+ln -sf /usr/lib/systemd/system/sddm.service /etc/systemd/system/display-manager.service
 
-# 4) Minimal session for the spike: open a terminal so the session is visibly
-#    alive on screen. Real Omarchy config seeding replaces this next.
-install -d -m 0755 -o live -g live /home/live/.config/hypr
-cat > /home/live/.config/hypr/hyprland.conf <<'EOF'
-# Omarchy Live spike: proof that the session comes up.
-exec-once = foot
+# 4) System configuration: the install/config group minus snapper (snapshots are
+#    meaningless on squashfs media and its tools would fail in this chroot).
+#    Keep in sync with install/config/all.sh upstream.
+run_step() {
+  echo "Omarchy Live: running $1"
+  bash -eE -c 'source "$1"' bash "$1" ||
+    echo "Omarchy Live: warning: $1 did not complete" >&2
+}
+for step in theme-system browser-policy increase-lockout-limit lockscreen-pam \
+  fix-powerprofilesctl-shebang ssh-command-path ssh-keepalive docker \
+  enable-services firewall; do
+  run_step "$OMARCHY_INSTALL/config/$step.sh"
+done
+run_step "$OMARCHY_INSTALL/login/sddm.sh"
+
+# 5) Defer the AI/dev tool downloads (install/user/mise.sh): they dominate
+#    build time with network work, and every tool can be installed on demand
+#    from the live session. A PATH stub named exactly like the real command
+#    keeps the upstream user provisioning flow intact.
+install -d -m 0755 /usr/local/lib/omarchy-live/build-stub
+cat >/usr/local/lib/omarchy-live/build-stub/omarchy-mise-install <<'EOF'
+#!/bin/sh
+echo "Omarchy Live: deferring mise install: $*" >&2
+exit 0
 EOF
-chown -R live:live /home/live
+chmod 0755 /usr/local/lib/omarchy-live/build-stub/omarchy-mise-install
+
+# 6) User provisioning, the same command the installer runs as the target user
+#    in its chroot.
+su - live -c 'PATH=/usr/local/lib/omarchy-live/build-stub:$PATH omarchy-provision-user --force --first-install'
 
 true

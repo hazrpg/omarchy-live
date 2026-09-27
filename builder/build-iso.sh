@@ -200,7 +200,12 @@ cp "$setup_form" "$build_cache_dir/airootfs/usr/share/omarchy-iso/setup-form.sh"
 # ─────────────────────────────────────────────────────────────────────────────
 if [[ ${OMARCHY_ISO_LIVE:-0} == 1 ]]; then
   echo "Omarchy Live: adding the desktop to the live root."
-  grep -hv '^#\|^$' "${base_pkg_lists[0]}" >>"$build_cache_dir/packages.x86_64"
+  {
+    grep -hv '^#\|^$' "${base_pkg_lists[0]}"
+    # The runtime package brings /usr/bin/omarchy-* and /usr/share/omarchy
+    # (shell configs, themes, install scripts) needed by the live session.
+    printf '%s\n' "$OMARCHY_RUNTIME_PACKAGE"
+  } >>"$build_cache_dir/packages.x86_64"
   sort -u -o "$build_cache_dir/packages.x86_64" "$build_cache_dir/packages.x86_64"
 
   if [[ -d /configs-live ]]; then

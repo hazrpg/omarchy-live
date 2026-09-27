@@ -12,6 +12,27 @@ set -euo pipefail
 
 [[ $(tty) == /dev/tty1 ]] || exit 0
 
+# ── Omarchy Live gate ────────────────────────────────────────────────────────
+# Live builds boot to the desktop; the installer runs only when a boot entry
+# asks for it (omarchy.mode=installer). Stock builds have no live marker, so
+# this whole block leaves them on the upstream installer path unchanged.
+mode=installer
+if [[ -f /usr/share/omarchy-iso/live-mode ]]; then
+  mode=desktop
+fi
+for arg in $(</proc/cmdline); do
+  if [[ $arg == omarchy.mode=* ]]; then
+    mode="${arg#omarchy.mode=}"
+  fi
+done
+if [[ $mode != installer ]]; then
+  echo "The Omarchy Live desktop is starting."
+  echo "To install Omarchy, pick the installer entry in the boot menu, or run:"
+  echo "  sudo omarchy-iso-install"
+  exit 0
+fi
+# ── end Omarchy Live gate ────────────────────────────────────────────────────
+
 export OMARCHY_MIRROR="$(cat /root/omarchy_mirror)"
 if [[ -f /root/omarchy_iso_ref ]]; then
   export OMARCHY_ISO_REF="$(cat /root/omarchy_iso_ref)"
