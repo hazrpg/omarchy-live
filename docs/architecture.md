@@ -129,13 +129,14 @@ Keep this table current — it is the diff contract with upstream.
 | Upstream file / dir | Our change | Nature |
 | --- | --- | --- |
 | `builder/build-iso.sh` | Live variant: desktop packages into the live root, `/configs-live` overlay, always-on build provenance | Surgical additions behind `OMARCHY_ISO_LIVE` |
-| `bin/omarchy-iso-make` | `--live` flag (persistence flag planned); external build-dir redirect env vars | Additive |
+| `bin/omarchy-iso-make` | `--live` and `--persistence=none|partition|ventoy` flags; external build-dir redirect env vars | Additive |
 | `configs/profiledef.sh` | Live ISO name/label/publisher; conditional `file_permissions` entry for the live launcher | Conditional |
 | `configs/airootfs/root/.automated_script.sh` | Mode gate (`omarchy.mode`), live-desktop default, `OMARCHY_LIVE_INSTALL` override for the in-session launcher; installer body is upstream verbatim | Wrap, don't rewrite |
 | `configs/{grub,syslinux,efiboot}/…` | **Unchanged** — stock boot menu is byte-identical to upstream | None |
 | `configs-live/{grub,syslinux,efiboot}/…` (new) | Live-only boot-menu overrides (desktop default + installer entries, live menu title) | New files; overlay only on live builds |
 | `configs-live/airootfs/…` (new) | Build-time provisioning, SDDM autologin + installer mode guard, `omarchy-live-install` launcher + `.desktop`, live-mode marker | New files |
 | `test/`, `bin/omarchy-live-boot` | Headless QEMU boot harness; `test/live.d/` checks planned | New files |
+| `bin/omarchy-iso-test` | Host portability (skip `omarchy-pkg-add` when absent; `OMARCHY_TEST_OVMF_CODE`/`OMARCHY_TEST_OVMF_VARS`/`OMARCHY_TEST_VGA` overrides) and an off-by-default `--boot-entry N` to pick a boot-menu entry before the installer | Additive, inert unless used |
 
 ## Constraints and gotchas
 

@@ -42,7 +42,7 @@ Building and working: Phases 0–2 are validated in QEMU, and Phase 3 partition 
 | --- | --- | --- |
 | 0 | Baseline: fork upstream, build the stock ISO locally, verify in QEMU | ✅ 2026-09-27 |
 | 1 | Spike: boot the Omarchy desktop from the live root | ✅ 2026-09-27 |
-| 2 | Boot modes: desktop / installer / install-from-live menu | ✅ core 2026-09-27 (guard + installer regression pending) |
+| 2 | Boot modes: desktop / installer / install-from-live menu | ✅ 2026-09-27 (install-target guard pending) |
 | 3 | Persistence: ephemeral / partition / Ventoy | 🚧 partition ✅ in QEMU 2026-09-27; Ventoy pending |
 | 4 | CI: GitHub Actions build workflow + release tooling | ⏳ planned |
 | 5 | Hardening: hardware matrix, docs, branding | ⏳ planned |

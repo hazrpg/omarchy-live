@@ -112,9 +112,9 @@ Tasks:
 - [x] In-session `omarchy-live-install` launcher (CLI + `.desktop`) runs the stock configurator/orchestrator inside a terminal (validated in QEMU).
 - [ ] Launcher guard (refuse the boot medium) + post-install "reboot now / keep exploring" choice.
 - [x] QEMU validation of both menu entries on a Phase 2 build (desktop → desktop; installer → installer welcome).
-- [ ] Installer-mode regression: `./bin/omarchy-iso-test` still passes on the live-fork build.
+- [x] Installer-mode regression: `./bin/omarchy-iso-test` passes on the live ISO (Installer entry; full wizard + acceptance suite) — run in an Arch container, see `docs/testing.md`.
 
-**Acceptance:** all three paths verified in QEMU; installer regression suite passes. (All three paths verified; the `omarchy-iso-test` installer regression is outstanding.)
+**Acceptance:** all three paths verified in QEMU; installer regression suite passes. ✅ met 2026-09-27.
 
 ### Phase 3 — Persistence
 

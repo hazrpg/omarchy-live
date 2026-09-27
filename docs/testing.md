@@ -161,6 +161,34 @@ Live-only boot-menu overrides under `configs-live/`; the stock boot configs are 
 
 QMP `send-key` takes QEMU qcodes (`ctrl`/`alt`, **not** `ctrl_l`; `spc` for space; `ret`; `down`; `meta_l`), and text is typed one qcode at a time.
 
+### Installer regression — `omarchy-iso-test` on the live ISO (2026-09-27)
+
+The upstream acceptance harness (`bin/omarchy-iso-test`) drives the real wizard over QMP screendumps + OCR. On this Ubuntu host it needs its native environment, so it runs inside a privileged Arch container with `/dev/kvm`:
+
+```bash
+docker run -d --name omarchy-iso-test --device /dev/kvm \
+  -v "$PWD:/repo" -v $HOME/omarchy-build/out:/iso:ro \
+  archlinux:latest sleep infinity
+docker exec omarchy-iso-test bash -c 'pacman -Sy --noconfirm --needed \
+  qemu-full edk2-ovmf socat imagemagick tesseract tesseract-data-eng openssh python'
+docker exec omarchy-iso-test bash -lc 'cd /repo && \
+  ./bin/omarchy-iso-test /iso/omarchy-…-live.iso --install-only --no-preview --boot-entry 2'
+```
+
+Two **fork patches** make this work (recorded in [architecture.md](architecture.md#files-we-will-modify-rebase-map)); both are inert unless used, so upstream behaviour is preserved:
+
+- the `omarchy-pkg-add` dependency line is skipped when the helper is absent (non-Arch hosts provide the deps themselves);
+- `--boot-entry N` selects the Nth boot-menu entry before the wizard. Our live ISO defaults to the desktop, so **entry 2 = Installer**.
+
+Results (live ISO, 2026-09-27):
+
+- **`--install-only` ✅ exit 0** — the wizard ran on the **Installer** entry through every screen (greeter → keyboard → user/password → full name → email → hostname → timezone → review → disk → install progress → reboot), the installed system came up, SSH was authorized, and the base image was saved (6.3 GB). All 14 phases report `ok` in `omarchy-install-timing.json`. Run artifacts: `test-runs/omarchy-2026.09.27-x86_64-quattro-live/runs/20260927-114444/`.
+- **Full acceptance suite ✅** — rerun with `--reuse-base --sync-omarchy <omarchy-checkout@v4.0.4>` (the suite is synced into the guest; the installed runtime is omarchy 4.0.4-1, hence the matching tag): **all 26 desktop-shortcut checks and every `test/acceptance.d/*` group passed** — `acceptance suite passed in 95s` — covering session/shell plugins, shell surfaces, apps, panels, menu, CUPS, security, and system. Artifacts: `test-runs/omarchy-2026.09.27-x86_64-quattro-live/runs/20260927-115751/`.
+
+  (Without `--sync-omarchy`, the acceptance phase fails on `bash: .local/share/omarchy/test/acceptance: No such file or directory` — that is a harness input we must supply, not a product defect.)
+
+Note: in-container QEMU is **11.1.1** and renders `virtio-vga` correctly, so the host's `virtio-vga` black-screen quirk (see Phase 1) does not apply here.
+
 ## Phase 3 — partition persistence (2026-09-27)
 
 `omarchy-2026.09.27-x86_64-quattro-live-partition.iso` (8.0 GB; built with `--persistence=partition`). Mechanism: the initramfs `omarchy-persist` hook resolves `LABEL=OMARCHY-PERSIST` and points archiso's `cow_device` at it when the entry passes `omarchy.persist=auto` (see [docs/persistence.md](persistence.md)).

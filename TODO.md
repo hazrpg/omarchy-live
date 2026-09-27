@@ -48,7 +48,7 @@ when **validated** (built/booted/measured), not when merely coded.
 - [x] Both menu entries validated in QEMU: desktop → Omarchy desktop; installer → stock installer welcome
 - [x] SDDM started from a desktop-only unit (`omarchy-live-session.service`) so installer mode keeps tty1 — three QEMU-found bugs fixed: SDDM `Conflicts=getty@tty1`, `enable-services.sh` re-enabling SDDM via the `display-manager` alias, and the launcher's `/root` (0750) check running before sudo
 - [x] Install-from-live launcher starts the stock installer from the desktop terminal (evidence: `docs/images/phase2/install-from-live.png`; full disk install not run)
-- [ ] Installer-mode regression: `./bin/omarchy-iso-test` passes on the live-fork build
+- [x] Installer-mode regression: `./bin/omarchy-iso-test` **passes on the live ISO** (2026-09-27) — `--install-only` drove the Installer entry through the full wizard (all 14 phases `ok`) and the full acceptance suite passed (26 shortcuts + every `acceptance.d` group, 95 s) via an Arch container + `--boot-entry 2`. See `docs/testing.md`.
 - [ ] Install-target guard (refuse the boot medium) + post-install reboot choice
 
 ## Phase 3 — persistence
@@ -64,7 +64,7 @@ when **validated** (built/booted/measured), not when merely coded.
 
 ## Next up (from PLAN.md)
 
-- [ ] Phase 2 leftovers: install-target guard, post-install reboot choice, `omarchy-iso-test` installer regression
+- [ ] Phase 2 leftovers: install-target guard, post-install reboot choice
 - [ ] Phase 3 leftovers: Ventoy mode, exFAT file-based discovery, real-hardware persistence
 - [ ] Phase 4: GitHub Actions ISO build workflow
 - [ ] Phase 5: hardware matrix, stock-vs-T2 kernel decision, size/branding pass, user docs

@@ -22,6 +22,8 @@
 #                      (defaults to OMARCHY_PATH when the suite is present)
 #   --sync-all DIR     Push all of DIR (bin/config/shell/test) into the guest
 #                      and also run the CLI and shell suites there
+#   --boot-entry N     Select the Nth boot-menu entry (1-based) before booting;
+#                      unset = upstream behaviour (no menu interaction)
 #   --port PORT        Host port forwarded to guest SSH (default 2222)
 #   --memory MB        VM memory (default 8192)
 #   --timeout SECS     Install timeout (default 2400)
@@ -46,6 +48,7 @@ KEEP_RUNNING=false
 NO_PREVIEW=false
 SYNC_DIR=""
 SYNC_ALL=false
+BOOT_ENTRY=""
 
 GUEST_USER="omarchy"
 GUEST_PASSWORD="omarchy"
@@ -64,6 +67,7 @@ while (($#)); do
     --port) SSH_PORT="$2"; shift ;;
     --memory) MEMORY="$2"; shift ;;
     --timeout) INSTALL_TIMEOUT="$2"; shift ;;
+    --boot-entry) BOOT_ENTRY="$2"; shift ;;
     -*) echo "Unknown option: $1" >&2; exit 1 ;;
     *) ISO="$1" ;;
   esac
@@ -84,10 +88,15 @@ if [[ ! -f ${ISO:-} ]]; then
   exit 1
 fi
 
-omarchy-pkg-add qemu-full edk2-ovmf socat imagemagick tesseract tesseract-data-eng
+# On an Arch/Omarchy host the dependencies are installed automatically; on other
+# hosts the caller provides them. This is a no-op where the helper is absent.
+if command -v omarchy-pkg-add >/dev/null 2>&1; then
+  omarchy-pkg-add qemu-full edk2-ovmf socat imagemagick tesseract tesseract-data-eng
+fi
 
-OVMF_CODE="/usr/share/edk2/x64/OVMF_CODE.4m.fd"
-OVMF_VARS_TEMPLATE="/usr/share/edk2/x64/OVMF_VARS.4m.fd"
+# OVMF lives in different places across distros; allow an override.
+OVMF_CODE="${OMARCHY_TEST_OVMF_CODE:-/usr/share/edk2/x64/OVMF_CODE.4m.fd}"
+OVMF_VARS_TEMPLATE="${OMARCHY_TEST_OVMF_VARS:-/usr/share/edk2/x64/OVMF_VARS.4m.fd}"
 
 BASE_NAME="$(basename "$ISO" .iso)"
 $ENCRYPT && BASE_NAME+="-encrypted"
@@ -215,7 +224,7 @@ start_vm() {
     -drive if=pflash,format=raw,file="$BASE_OVMF" \
     -drive file="$disk",format=qcow2,if=none,id=drive0 \
     -device virtio-blk-pci,drive=drive0,bootindex=1 \
-    -device virtio-vga \
+    -device "${OMARCHY_TEST_VGA:-virtio-vga}" \
     -display none \
     -vnc 127.0.0.1:5 \
     -usb -device usb-tablet \
@@ -612,6 +621,20 @@ audio-panel|meta_l-ctrl-a|omarchy-keyboard-panel|omarchy.audio'
 
 drive_configurator() {
   log "Driving the installer wizard"
+
+  # Some builds (e.g. our live ISO) default to a non-installer boot entry. When
+  # --boot-entry N is given, wait for the boot menu, press Down (N-1) times, and
+  # Return. Unset = upstream behaviour (no menu interaction).
+  if [[ -n $BOOT_ENTRY ]]; then
+    log "Selecting boot entry $BOOT_ENTRY"
+    sleep 9
+    local i
+    for ((i = 1; i < BOOT_ENTRY; i++)); do
+      press down
+      sleep 1
+    done
+    press ret
+  fi
 
   # A greeter (animated logo + tagline) opens the installer; Return begins.
   wait_for_screen "Linux by DHH" 300
