@@ -9,9 +9,10 @@
 # Usage:
 #   bin/omarchy-live-boot <iso> <tag> [keychord]
 #
-#   keychord  QEMU qcodes joined with '+', e.g. "meta_l+ret" (Super+Return),
-#             "meta_l+spc" (Super+Space), or "down+ret" to pick a boot-menu
-#             entry. Sent once, at CHORD_AT seconds.
+#   keychord  QEMU qcodes. '+' is a chord (pressed together), ';' separates
+#             sequential presses: "meta_l+ret" (Super+Return), "meta_l+spc"
+#             (Super+Space), or "down;ret" to move the boot-menu selection down
+#             and then confirm. Sent once, at CHORD_AT seconds.
 #   CHORD_AT  when to send the chord, in seconds (default 135). Use ~10 to pick
 #             a menu entry before the 15 s timeout, or 135 for the desktop.
 #   KEEP=1    leave the VM running when the captures are done
@@ -90,7 +91,7 @@ PY
 
 qmp_key() {
   python3 - "$sock" "$1" <<'PY'
-import json, socket, sys
+import json, socket, sys, time
 s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
 s.connect(sys.argv[1])
 f = s.makefile('rwb')
@@ -105,7 +106,12 @@ def cmd(e, a=None):
             return m['return']
 json.loads(f.readline())
 cmd('qmp_capabilities')
-cmd('send-key', {'keys': [{'type': 'qcode', 'data': k} for k in sys.argv[2].split('+')]})
+# ';' separates sequential key presses; '+' within a group is a chord. QMP
+# send-key presses a group's keys together, so menu navigation (down;ret)
+# must be two groups, not one chord.
+for group in sys.argv[2].split(';'):
+    cmd('send-key', {'keys': [{'type': 'qcode', 'data': k} for k in group.split('+')]})
+    time.sleep(0.3)
 PY
 }
 

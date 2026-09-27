@@ -72,6 +72,16 @@ for step in theme-system browser-policy increase-lockout-limit lockscreen-pam \
 done
 run_step "$OMARCHY_INSTALL/login/sddm.sh"
 
+# 4b) enable-services.sh above runs `systemctl enable sddm.service`; the unit's
+#     Alias=display-manager.service drops a display-manager symlink that ties
+#     SDDM into graphical.target. SDDM then stops getty@tty1 even when it is
+#     conditioned out, leaving installer mode with no tty and a black screen.
+#     omarchy-live-session.service starts SDDM on desktop builds instead, so
+#     drop the global enablement.
+rm -f /etc/systemd/system/display-manager.service \
+  /etc/systemd/system/graphical.target.wants/display-manager.service \
+  /etc/systemd/system/graphical.target.wants/sddm.service
+
 # 5) Defer the AI/dev tool downloads (install/user/mise.sh): they dominate
 #    build time with network work, and every tool can be installed on demand
 #    from the live session. A PATH stub named exactly like the real command
