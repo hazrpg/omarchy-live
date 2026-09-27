@@ -12,6 +12,8 @@ Phase 0 baseline is **verified** (2026-09-27): the stock ISO builds (6.21 GB, 8m
 
 Phase 1 (live desktop) is **in progress**: the live root builds with the full desktop package set and real Omarchy provisioning; the desktop session has not yet been shown on screen — see `TODO.md` for the live checklist, and tick items only when validated.
 
+- Release channel: builds use `OMARCHY_MIRROR=stable` = the published Omarchy release (4.0.4 as of 2026-09-27); builder code tracks `upstream/quattro` tip. Rationale in `docs/upstream-research.md` → "Release vs nightly".
+- Build artifacts on this dev host land in `$HOME/omarchy-build/out/`; heavy dirs live alongside (`cache/`, `work/`). Logs for the current run: `/tmp/opencode/omarchy-build-*.log`.
 - Planning documents: `PLAN.md`, `TODO.md`, `docs/*.md` — keep them truthful and up to date as work lands. `TODO.md` is the working checklist; tick items only when validated.
 - Upstream sync workflow: see below.
 

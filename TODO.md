@@ -26,7 +26,7 @@ when **validated** (built/booted/measured), not when merely coded.
 
 ### Step 3 — prove the desktop
 
-- [ ] Live ISO #3 build with the Limine fix
+- [ ] Live ISO #3 build with the Limine fix (running as of `b66cd46`; log `/tmp/opencode/omarchy-build-live-3.log`)
 - [ ] Boot in QEMU (virtio-gpu) → SDDM autologin → Hyprland desktop on screen
 - [ ] Screenshot evidence + measurements recorded in `docs/testing.md`
 
@@ -37,6 +37,7 @@ when **validated** (built/booted/measured), not when merely coded.
 - [ ] Decide live kernel posture (`linux-t2` default vs stock `linux` for general hardware)
 - [ ] Update `docs/architecture.md` (files-we-modify table, chosen provisioning option)
 - [ ] Update `PLAN.md` Phase 1 acceptance + milestone M2
+- [ ] Record build provenance per build (upstream commit + Omarchy package versions)
 
 ## Next up (from PLAN.md)
 

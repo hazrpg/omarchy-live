@@ -38,6 +38,13 @@ Upstream README (verbatim summary): *"ships the Omarchy Configurator, installs A
 
 That "runs setup in the chroot" line is important: **provisioning outside a booted system is already the norm for the installer**, which de-risks build-time or boot-time provisioning for the live root (see `docs/architecture.md`).
 
+### Release vs nightly — what this fork builds
+
+- **No tags, no GitHub releases**: `omarchy-iso` publishes point-in-time ISOs from the `quattro` branch; the nightly CI builds that same branch daily.
+- The current release is **Omarchy 4.0.4** (ISO published 2026-09-15 21:35 UTC, 6.19 GB). The branch tip at that date was `7cfb711`; the only later change is [PR #198](https://github.com/omacom/omarchy-iso/pull/198) — installer dashboard icon progress, one file (`configs/airootfs/usr/local/bin/omarchy-install-dashboard`), no effect on live desktop mode.
+- This fork builds against the **stable package channel** (`OMARCHY_MIRROR=stable`), which serves `omarchy-4.0.4` / `omarchy-settings-4.0.4` — the same runtime as the downloadable ISO. Our stock rebuild: 6.21 GB vs the official 6.19 GB.
+- **Decision (2026-09-27):** builder code tracks the `quattro` tip (there is no release point to pin to; the delta is cosmetic) and packages track the stable channel (= current release). Provenance (upstream commit + Omarchy package versions) should be recorded per build — tracked in `TODO.md`.
+
 ## 3. The runtime side (`omacom/omarchy`)
 
 | Fact | Detail |

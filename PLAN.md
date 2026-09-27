@@ -42,6 +42,7 @@ From the scoping session:
 | 2 | Persistence | Support **all three** (ephemeral, partition, Ventoy) selectable at **ISO build time** |
 | 3 | Repo strategy | **Local worktree now**, local builds; an upstream-ready **GitHub Actions build workflow** included for later push |
 | 4 | Build host | **Linux + Docker** |
+| 5 | Upstream base | Builder tracks `upstream/quattro` tip; packages track the **stable** channel (= current release, 4.0.4). Upstream has no tags to pin to and the only post-release delta is a cosmetic installer commit — revisit if upstream starts tagging (see `docs/upstream-research.md` → "Release vs nightly") |
 
 Working title: **Omarchy Live**. Proposed ISO naming: `omarchy-live-YYYY.MM.DD-x86_64[-<persistence>].iso`, label `OMARCHY_LIVE_YYYYMM`. Open question: final public name/repo name before first release (Phase 5).
 
@@ -198,5 +199,5 @@ Tasks:
 ## 10. Immediate next actions
 
 1. ✅ Phase 0 complete (2026-09-27): fork established, build storage solved, stock ISO built (6.21 GB, 8m25s) and boot-verified in QEMU (greeter → configurator); unit suite green via the Arch-container runner. Measurements in `docs/testing.md`.
-2. **Phase 1 spike kickoff:** live-root package list + desktop session experiment (provisioning options A/B/C — see `docs/architecture.md`).
-3. Decide the live kernel posture (`linux-t2` vs stock `linux`) during the spike.
+2. **Phase 1 in progress:** live desktop spike. Steps 1–2 implemented and triaged (desktop + runtime in the live root, SDDM enabled, real provisioning, Limine/mkinitcpio fix validated in a chroot). E3 rebuild was running when this was written; next is the QEMU boot proof — work the checklist in `TODO.md` Step 3.
+3. Phase 2 kickoff once the desktop is proven: kernel-param boot menu (`omarchy.mode=desktop|installer`) across grub/syslinux/efiboot + install-from-live launcher.
