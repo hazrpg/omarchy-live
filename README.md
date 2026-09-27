@@ -34,6 +34,8 @@ One ISO, several boot paths:
 
 Persistence is a **build-time choice** (ephemeral / partition / Ventoy), so you can produce the ISO that fits your use case. See [docs/persistence.md](docs/persistence.md).
 
+On first login the live desktop opens a **welcome card** — a short note that the session is temporary, with **Install Omarchy**, **Keep exploring** and **Show keyboard shortcuts** actions — so it's obvious you can either try the desktop or install it.
+
 ## Status
 
 Building and working: Phases 0–2 are validated in QEMU, and Phase 3 partition persistence is validated in QEMU. No public release yet — build from source (below) until one is published.

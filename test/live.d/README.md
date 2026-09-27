@@ -10,6 +10,7 @@ sharing `lib_qemu.py`; they mirror the approach of `bin/omarchy-iso-test`
 | [`install_from_live_reboot.py`](install_from_live_reboot.py) | From the **running desktop** (Super+Return → `omarchy-live-install`), the stock wizard completes and the finish screen offers **Keep exploring / Reboot now** (not the upstream single "Reboot Now"). The realistic user path. |
 | [`install_from_live_via_tty_reboot.py`](install_from_live_via_tty_reboot.py) | The same assertion, driven from a **console TTY** (Ctrl+Alt+F2 → root → `omarchy-live-install`). Kept as the deterministic-OCR reference. |
 | [`persistence_matrix.py`](persistence_matrix.py) | On a `--persistence=partition` ISO: the persistent entry puts the overlay on the `OMARCHY-PERSIST` disk and a marker survives a reboot, while the plain entry stays on tmpfs and never sees it |
+| [`welcome_card.py`](welcome_card.py) | The first-login welcome card appears with its **Install Omarchy** action, and dismissing it leaves the desktop usable |
 
 ## Prerequisites
 

@@ -1,0 +1,78 @@
+#!/bin/bash
+#
+# Omarchy Live: welcome card shown when the live desktop first loads.
+#
+# A fresh live session gives no hint that you can install Omarchy — nothing in
+# the desktop says "this is a live medium, and nothing you do here is saved".
+# This leads with exactly that. Launched from
+# /etc/xdg/autostart/omarchy-live-welcome.desktop (shipped via configs-live).
+#
+# "First" is once per stateful medium: the live root is ephemeral, so on a plain
+# build the omarchy-done marker resets every boot and the card reappears on each
+# one. On a --persistence=partition build the marker lands on the persistent
+# overlay, so it only shows on the first boot.
+#
+# Usage:
+#   omarchy-live-welcome --launch   the autostart entry point: wait for the
+#                                   compositor, then open the card in foot
+#   omarchy-live-welcome [--force]  the card itself (--force ignores the marker)
+set -uo pipefail
+
+export OMARCHY_PATH=${OMARCHY_PATH:-/usr/share/omarchy}
+export PATH="$OMARCHY_PATH/bin:/usr/local/bin:$PATH"
+
+if [[ ${1:-} == --launch ]]; then
+  # The autostart target can be reached just before the Wayland socket is
+  # usable; foot would then fail to connect. Bound the wait so a broken session
+  # doesn't leave the unit spinning forever.
+  for _ in $(seq 1 100); do
+    hyprctl version >/dev/null 2>&1 && break
+    sleep 0.3
+  done
+  exec foot --app-id=omarchy-live-welcome -e "$0"
+fi
+
+force=0
+[[ ${1:-} == --force ]] && force=1
+
+if (( force == 0 )) && omarchy-done check live-welcome >/dev/null 2>&1; then
+  exit 0
+fi
+omarchy-done mark live-welcome >/dev/null 2>&1 || true
+
+# Present as a centred dialog rather than yet another tile. Best effort: the
+# compositor may not have mapped us yet, and hyprctl may be absent.
+for _ in 1 2 3 4 5; do
+  if hyprctl activewindow -j 2>/dev/null | grep -q 'omarchy-live-welcome'; then
+    hyprctl dispatch setfloating >/dev/null 2>&1 || true
+    hyprctl dispatch resizeactive exact '76% 70%' >/dev/null 2>&1 || true
+    hyprctl dispatch centerwindow >/dev/null 2>&1 || true
+    break
+  fi
+  sleep 0.4
+done
+
+accent=212 # Omarchy's notification accent
+
+header=$(gum style \
+  --border double --border-foreground "$accent" \
+  --padding "1 4" --margin "1 2" --align center \
+  "Welcome to Omarchy Live" "" \
+  "An unofficial, ephemeral edition of Omarchy." \
+  "Try anything — nothing is kept unless you install it.")
+
+choice=$(gum choose \
+  --header "$header" \
+  --cursor.foreground "$accent" \
+  "Install Omarchy to this computer" \
+  "Keep exploring (temporary session)" \
+  "Show keyboard shortcuts") || exit 0
+
+case "$choice" in
+  "Install Omarchy"*)
+    exec omarchy-live-install ;;
+  "Show keyboard shortcuts")
+    exec omarchy-menu-keybindings ;;
+  *)
+    exit 0 ;;
+esac

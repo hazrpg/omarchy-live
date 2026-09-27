@@ -61,5 +61,6 @@ file_permissions=(
 if [[ ${OMARCHY_ISO_LIVE:-0} == 1 ]]; then
   file_permissions+=(
     ["/usr/local/bin/omarchy-live-install"]="0:0:755"
+    ["/usr/local/bin/omarchy-live-welcome"]="0:0:755"
   )
 fi

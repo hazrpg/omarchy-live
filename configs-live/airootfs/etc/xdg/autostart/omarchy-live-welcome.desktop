@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Omarchy Live Welcome
+Comment=Welcome and install guidance for the live desktop
+Exec=omarchy-live-welcome --launch
+Icon=system-software-install
+Terminal=false
+NoDisplay=true

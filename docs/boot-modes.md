@@ -24,7 +24,7 @@ Two extra bits make the three paths behave:
 | 1 | **Omarchy Live — Desktop** (default) | `omarchy.mode=desktop` | Ephemeral |
 | 2 | **Omarchy Installer** | `omarchy.mode=installer` | Upstream wizard/installer |
 | 3 | **Omarchy Installer (speech)** | `omarchy.mode=installer accessibility=on` | Preserve upstream accessibility entry |
-| 4 | *(planned)* **Desktop (persistent)** | `omarchy.mode=desktop omarchy.persist=auto` | Only on persistence-enabled builds |
+| 4 | **Omarchy Live — Desktop (persistent)** | `omarchy.mode=desktop omarchy.persist=auto` | Only on `--persistence=partition` builds; overlay lands on `LABEL=OMARCHY-PERSIST` |
 | 5 | *(optional)* **Desktop (copy to RAM)** | `… copytoram=y` | Plenty-of-RAM machines; faster after load |
 
 The stock boot configs (`configs/grub/`, `configs/syslinux/`, `configs/efiboot/`) are **not modified** — a stock build still boots straight to the installer as upstream does. The live menu is an override layer under `configs-live/` (same paths), applied only when `build-iso.sh` runs with `OMARCHY_ISO_LIVE=1`:
@@ -46,7 +46,7 @@ The stock boot configs (`configs/grub/`, `configs/syslinux/`, `configs/efiboot/`
 Open items:
 
 - **Live user policy (decided, Phase 1 close-out):** the `live` user has no password and `NOPASSWD: ALL` sudo, scoped to the ephemeral live session. Necessary for install-from-live, package experiments and persistence setup; the tradeoff is documented for users. Persistence builds (Phase 3) may revisit this.
-- Whether to show a short "This is the Omarchy Live desktop — **Install** / **Continue**" welcome surface on first login.
+- **Welcome card (implemented and validated 2026-09-27):** `omarchy-live-welcome` opens a `gum`-styled `foot` window on first login from `/etc/xdg/autostart/omarchy-live-welcome.desktop`. It tells the user the session is ephemeral and offers **Install Omarchy** / **Keep exploring (temporary session)** / **Show keyboard shortcuts**, so install and the keybindings are discoverable without prior knowledge. It shows once per boot (once ever on a partition-persistence build). Validated in QEMU: `test/live.d/welcome_card.py` PASS (evidence `docs/images/live-session/welcome-card.png`); the GUI install test dismisses it and still completes.
 - Ensure `omarchy-update`-style flows degrade gracefully on read-only media (detect squashfs root, message instead of failure).
 
 ## Installer mode flow
@@ -65,12 +65,11 @@ Implemented (Phase 2):
 
 Install-target guard: the stock configurator **already excludes the boot medium** — `disk_form()` resolves `/run/archiso/bootmnt` up to its whole disk (`get_root_disk`) and filters that device out of the picker, so a normally `dd`'d USB is never offered as a target. Hardening the loop/loopback case (Ventoy file boot) is folded into the Phase 3 Ventoy work.
 
-Post-install reboot choice (implemented 2026-09-27, validation pending): when `OMARCHY_LIVE_INSTALL=1` the dashboard's finish screen offers **Keep exploring** (default) / **Reboot now** via `gum choose`, instead of the stock single "Reboot Now" confirm. Choosing to stay exits the installer and leaves the live session running; the tty1 installer entry keeps the upstream prompt unchanged.
+Post-install reboot choice (implemented and validated 2026-09-27): when `OMARCHY_LIVE_INSTALL=1` the dashboard's finish screen offers **Keep exploring** (default) / **Reboot now** via `gum choose`, instead of the stock single "Reboot Now" confirm. Choosing to stay exits the installer and leaves the live session running; the tty1 installer entry keeps the upstream prompt unchanged.
 
 Still to verify:
 
 - SDDM/logind vs. the installer's partitioning steps; logind's reaction to the installer unmounting devices; offline mirror availability from the squashfs during install.
-- The live reboot-choice prompt end to end (needs a rebuild + an install-from-live run).
 
 Design intent (unchanged): reuse the stock installer UI paid once at boot, keep the live session alive afterwards, and never let the user wipe the running medium by accident.
 

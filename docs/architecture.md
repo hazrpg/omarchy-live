@@ -84,7 +84,8 @@ The live root gains the Omarchy desktop (packages + a provisioned live user + di
                          │                                             │
                          └─ omarchy.mode=installer ──▶ upstream tty1 path (configurator → installer)
                                                                        │
-                         live desktop session ──▶ omarchy-live-install ─┘ (runs installer in a terminal)
+                         live desktop session ──▶ omarchy-live-welcome   (first-login welcome card)
+                                                └─▶ omarchy-live-install (runs installer in a terminal)
 ```
 
 ## Provisioning options
@@ -99,6 +100,8 @@ How the live root gets a working `live` user + desktop. The Phase 1 spike evalua
 2. creates the passwordless `live` user (wheel + NOPASSWD sudo), nothing to type at SDDM or `sudo`;
 3. runs the upstream `install/config/*` group minus `snapper` (snapshots are meaningless on squashfs) + `install/login/sddm.sh`;
 4. runs `omarchy-provision-user --first-install` as `live`, with the AI/dev tool download (`install/user/mise.sh`) stubbed out on `PATH` so the build stays offline-fast — every tool installs on demand in the live session.
+
+The live desktop also carries a first-login **welcome card** (`omarchy-live-welcome`, opened via `configs-live/airootfs/etc/xdg/autostart/omarchy-live-welcome.desktop`): a `gum`-styled `foot` window that says the session is ephemeral and offers **Install Omarchy** / **Keep exploring** / **Show keyboard shortcuts**. It is marked shown with `omarchy-done` so it appears once per boot (once ever on a partition-persistence build, where the marker lands on the overlay). uwsm activates `xdg-desktop-autostart.target`, so plain XDG autostart is the launch mechanism — no user-unit enablement needed.
 
 The only boot-time unit is `omarchy-live-session.service`: it starts SDDM (via `systemctl start sddm.service`) in desktop mode and is conditioned out when `omarchy.mode=installer`. SDDM is deliberately **not** enabled as the global `display-manager.service`, because that alias pulls it into the graphical target and its `Conflicts=getty@tty1.service` would then kill the tty1 root autologin even when SDDM is conditioned out — starving installer mode of its tty (found and fixed in QEMU, 2026-09-27). No first-boot provisioning wait.
 
@@ -130,12 +133,12 @@ Keep this table current — it is the diff contract with upstream.
 | --- | --- | --- |
 | `builder/build-iso.sh` | Live variant: desktop packages into the live root, `/configs-live` overlay, always-on build provenance | Surgical additions behind `OMARCHY_ISO_LIVE` |
 | `bin/omarchy-iso-make` | `--live` and `--persistence=none|partition|ventoy` flags; external build-dir redirect env vars | Additive |
-| `configs/profiledef.sh` | Live ISO name/label/publisher; conditional `file_permissions` entry for the live launcher | Conditional |
+| `configs/profiledef.sh` | Live ISO name/label/publisher; conditional `file_permissions` entries for the live launcher and welcome card | Conditional |
 | `configs/airootfs/root/.automated_script.sh` | Mode gate (`omarchy.mode`), live-desktop default, `OMARCHY_LIVE_INSTALL` override for the in-session launcher; installer body is upstream verbatim | Wrap, don't rewrite |
 | `configs/airootfs/usr/local/bin/omarchy-install-dashboard` | `reboot_prompt`: a live-gated branch (only when `OMARCHY_LIVE_INSTALL=1`) offering "Keep exploring" / "Reboot now"; tty1 installer keeps the upstream prompt | Surgical, gated |
 | `configs/{grub,syslinux,efiboot}/…` | **Unchanged** — stock boot menu is byte-identical to upstream | None |
 | `configs-live/{grub,syslinux,efiboot}/…` (new) | Live-only boot-menu overrides (desktop default + installer entries, live menu title) | New files; overlay only on live builds |
-| `configs-live/airootfs/…` (new) | Build-time provisioning, SDDM autologin + installer mode guard, `omarchy-live-install` launcher + `.desktop`, live-mode marker | New files |
+| `configs-live/airootfs/…` (new) | Build-time provisioning, SDDM autologin + installer mode guard, `omarchy-live-install` launcher + `.desktop`, `omarchy-live-welcome` + XDG-autostart entry, live-mode marker | New files |
 | `test/live.d/`, `bin/omarchy-live-boot`, `bin/omarchy-live-usb-persist` | Headless QEMU boot harness, persisted-stick helper, and the live QEMU tests (`install_from_live_reboot.py`, `persistence_matrix.py`, `lib_qemu.py`) | New files |
 | `bin/omarchy-iso-test` | Host portability (skip `omarchy-pkg-add` when absent; `OMARCHY_TEST_OVMF_CODE`/`OMARCHY_TEST_OVMF_VARS`/`OMARCHY_TEST_VGA` overrides) and an off-by-default `--boot-entry N` to pick a boot-menu entry before the installer | Additive, inert unless used |
 

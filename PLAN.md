@@ -114,6 +114,7 @@ Tasks:
 - [x] Post-install reboot choice for install-from-live ("Keep exploring" / "Reboot now"): implemented and validated in QEMU (`test/live.d/install_from_live_reboot.py`).
 - [x] QEMU validation of both menu entries on a Phase 2 build (desktop → desktop; installer → installer welcome).
 - [x] Installer-mode regression: `./bin/omarchy-iso-test` passes on the live ISO (Installer entry; full wizard + acceptance suite) — run in an Arch container, see `docs/testing.md`.
+- [x] First-login **welcome card** (`omarchy-live-welcome`, XDG autostart): tells the user the session is ephemeral and offers Install / Keep exploring / Show keyboard shortcuts. Implemented and validated 2026-09-27 (`test/live.d/welcome_card.py` PASS).
 
 **Acceptance:** all three paths verified in QEMU; installer regression suite passes. ✅ met 2026-09-27.
 

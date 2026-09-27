@@ -65,7 +65,8 @@ when **validated** (built/booted/measured), not when merely coded.
 
 ## Next up (from PLAN.md)
 
-- [ ] Phase 2 leftovers: post-install reboot-choice validation (install-target guard confirmed present)
+- [x] Phase 2 leftovers: install-target guard confirmed present; post-install reboot choice validated (see Phase 2)
+- [x] First-login welcome card (`omarchy-live-welcome` + XDG autostart): implemented and **validated in QEMU 2026-09-27** — `test/live.d/welcome_card.py` PASS (evidence `docs/images/live-session/welcome-card.png`)
 - [ ] Phase 3 leftovers: Ventoy mode, exFAT file-based discovery, real-hardware persistence
 - [ ] Phase 4: CI workflow implemented (`build-iso.yml`); needs a first CI run + offline-mirror cache strategy
 - [ ] Phase 5: hardware matrix, stock-vs-T2 kernel decision, size/branding pass, user docs
@@ -89,4 +90,4 @@ when **validated** (built/booted/measured), not when merely coded.
 - [x] Phase 0: stock ISO builds (6.21 GB, 8m25s) and boots to greeter → configurator in QEMU
 - [x] Unit-suite runner for non-Arch hosts (Arch container recipe) documented and green
 - [x] Headless QEMU boot harness (QMP screendumps + key injection) for repeatable boot tests
-- [x] Committed live QEMU tests under `test/live.d/`: `install_from_live_reboot.py` (Phase 2 reboot choice, validated) + `persistence_matrix.py` (Phase 3) + shared `lib_qemu.py`
+- [x] Committed live QEMU tests under `test/live.d/`: `install_from_live_reboot.py` (desktop path, validated) + `install_from_live_via_tty_reboot.py` (console path, validated) + `persistence_matrix.py` (Phase 3) + shared `lib_qemu.py`

@@ -55,6 +55,11 @@ def main():
             print("FAIL: live desktop never came up", flush=True)
             return 1
 
+        # The first-login welcome card floats over the desktop; dismiss it so it
+        # can't cover the terminal we drive next.
+        vm.wait_for("Install Omarchy to this computer|Keep exploring", 60, "welcome")
+        vm.key("esc")
+
         print("== desktop: Super+Return -> omarchy-live-install ==", flush=True)
         vm.key("meta_l", "ret")          # opens + focuses foot
         time.sleep(1)                    # keystroke pacing: let the window focus
