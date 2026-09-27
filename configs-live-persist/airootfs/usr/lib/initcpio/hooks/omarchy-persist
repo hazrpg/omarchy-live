@@ -1,0 +1,27 @@
+#!/usr/bin/ash
+#
+# Omarchy Live: auto-discover a persistence filesystem for the live overlay.
+#
+# archiso's own hook already knows how to persist the root overlay when
+# cow_device/cow_label are set on the kernel command line, but a missing
+# cow_device drops into an interactive initramfs shell instead of booting
+# ephemeral. This hook runs *after* archiso's run_hook (see HOOKS order in
+# mkinitcpio.conf.d/archiso.conf) and fills cow_device from a labelled
+# filesystem only when the boot entry asked for persistence, so a stick with
+# no OMARCHY-PERSIST simply boots ephemeral with a notice.
+run_hook() {
+    # The boot entry opts in; anything else stays ephemeral.
+    [ "$(getarg 'omarchy.persist')" = "auto" ] || return 0
+
+    # An explicit cow_device=/cow_label= on the command line always wins.
+    [ -z "${cow_device:-}" ] || return 0
+
+    if resolved="$(resolve_device 'LABEL=OMARCHY-PERSIST')" && [ -n "$resolved" ]; then
+        cow_device="$resolved"
+        cow_persistent="P"
+        export cow_device cow_persistent
+        echo "Omarchy Live: persistence on ${cow_device} (LABEL=OMARCHY-PERSIST)."
+    else
+        echo "Omarchy Live: no OMARCHY-PERSIST filesystem found; booting ephemeral."
+    fi
+}

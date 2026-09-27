@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+#
+# omarchy-live-usb-persist — add an OMARCHY-PERSIST partition to a USB stick
+# that already has an Omarchy Live ISO flashed to it.
+#
+# The live ISO is a hybrid image: writing it with dd consumes the device but
+# leaves the space beyond the ISO's own partitions unused. This uses that space
+# for a plain ext4 filesystem labelled OMARCHY-PERSIST, which the live
+# "Desktop (persistent)" boot entry picks up automatically (see
+# docs/persistence.md). It is destructive to whatever is in that free space.
+#
+# Usage:
+#   sudo omarchy-live-usb-persist /dev/sdX [-y|--yes] [--size=NN]
+#
+#   --size=NN   partition size (sgdisk syntax, e.g. 4G, 8G); default: all free
+#               space
+#   -y/--yes    skip the confirmation prompt
+set -euo pipefail
+
+label=OMARCHY-PERSIST
+size="0:0:0" # sgdisk: start at first free block, end at the last usable block
+dev=""
+assume_yes=""
+
+usage() {
+  sed -n '3,17p' "$0"
+}
+
+for arg in "$@"; do
+  case $arg in
+    -y | --yes) assume_yes=1 ;;
+    --size=*) size="0:0:${arg#--size=}" ;;
+    -h | --help) usage; exit 0 ;;
+    -*)
+      echo "error: unknown option '$arg'" >&2
+      usage
+      exit 1
+      ;;
+    *)
+      dev="$arg"
+      ;;
+  esac
+done
+
+[[ -n $dev ]] || { echo "error: no device given" >&2; usage; exit 1; }
+
+# Re-run as root; the rest of the script assumes privileges.
+if [[ $EUID -ne 0 ]]; then
+  exec sudo -- "$(realpath "$0")" "$@"
+fi
+
+[[ -b $dev ]] || { echo "error: '$dev' is not a block device" >&2; exit 1; }
+[[ $(lsblk -ndo TYPE "$dev") == disk ]] || {
+  echo "error: '$dev' is not a whole disk (did you mean ${dev}1?)" >&2
+  exit 1
+}
+
+if [[ -e /dev/disk/by-label/$label ]]; then
+  echo "A '$label' filesystem already exists:" >&2
+  ls -l "/dev/disk/by-label/$label" >&2
+  exit 0
+fi
+
+echo "Device:      $dev ($(lsblk -ndo SIZE,MODEL "$dev" | tr -s ' '))"
+echo "Will create: a new partition (all free space) formatted ext4, label '$label'"
+echo "WARNING: this destroys whatever currently occupies that free space."
+if [[ -z $assume_yes ]]; then
+  read -r -p "Continue? [y/N] " ans
+  [[ $ans == [yY] ]] || { echo "aborted"; exit 1; }
+fi
+
+command -v sgdisk >/dev/null 2>&1 || { echo "error: sgdisk (gptfdisk) is required" >&2; exit 1; }
+
+sgdisk --new=0:"$size" --typecode=0:8300 --change-name=0:"$label" "$dev"
+partprobe "$dev" 2>/dev/null || true
+udevadm settle 2>/dev/null || true
+
+part=$(lsblk -no PATH,PARTLABEL "$dev" | awk -v l="$label" '$2 == l { print $1; exit }')
+[[ -n $part ]] || { echo "error: could not locate the new partition under $dev" >&2; exit 1; }
+
+mkfs.ext4 -F -L "$label" "$part"
+sync
+
+echo
+echo "Done. Boot the ISO and choose 'Omarchy Live — Desktop (persistent)'."
+echo "The overlay is stored on ${part} under $(lsblk -no LABEL "$part" 2>/dev/null || echo "$label")."

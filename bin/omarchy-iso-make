@@ -7,6 +7,7 @@ KEEP_PKG_CACHE=""
 LOCAL_OMARCHY_PATH=""
 LOCAL_PKGS_PATH=""
 LIVE=""
+OMARCHY_ISO_PERSISTENCE="${OMARCHY_ISO_PERSISTENCE:-none}"
 while [[ $# -gt 0 ]]; do
   case $1 in
   --no-cache)
@@ -19,6 +20,10 @@ while [[ $# -gt 0 ]]; do
     ;;
   --live)
     LIVE=1
+    shift
+    ;;
+  --persistence=*)
+    OMARCHY_ISO_PERSISTENCE="${1#--persistence=}"
     shift
     ;;
   --no-boot-offer)
@@ -62,11 +67,29 @@ while [[ $# -gt 0 ]]; do
     ;;
   * )
     echo "Unknown option: $1"
-    echo "Usage: $0 [--no-cache] [--keep-pkg-cache] [--no-boot-offer] [--debug] [--live] [--edge] [--dev|--rc] [--local-source <omarchy-checkout> <pkgs-checkout>]"
+    echo "Usage: $0 [--no-cache] [--keep-pkg-cache] [--no-boot-offer] [--debug] [--live] [--persistence=none|partition|ventoy] [--edge] [--dev|--rc] [--local-source <omarchy-checkout> <pkgs-checkout>]"
     exit 1
     ;;
   esac
 done
+
+# Persistence is a live-only concern; validate the mode here so a typo fails
+# fast instead of producing an ISO with the wrong boot entries.
+case "$OMARCHY_ISO_PERSISTENCE" in
+  none | partition | ventoy) ;;
+  *)
+    echo "Error: --persistence must be none, partition or ventoy (got '$OMARCHY_ISO_PERSISTENCE')" >&2
+    exit 1
+    ;;
+esac
+if [[ $OMARCHY_ISO_PERSISTENCE != none && -z $LIVE ]]; then
+  echo "Error: --persistence=${OMARCHY_ISO_PERSISTENCE} requires --live" >&2
+  exit 1
+fi
+if [[ $OMARCHY_ISO_PERSISTENCE != none && ! -d "$PWD/configs-live-persist" ]]; then
+  echo "Error: --persistence=${OMARCHY_ISO_PERSISTENCE} needs configs-live-persist/ (missing)" >&2
+  exit 1
+fi
 
 if [[ -n $LOCAL_OMARCHY_PATH ]]; then
   [[ -d $LOCAL_OMARCHY_PATH ]] || { echo "Error: Omarchy checkout not found at $LOCAL_OMARCHY_PATH" >&2; exit 1; }
@@ -164,6 +187,7 @@ DOCKER_ARGS=(
   -e "OMARCHY_ISO_REF=$OMARCHY_ISO_REF"
   -e "OMARCHY_MIRROR=$OMARCHY_MIRROR"
   -e "OMARCHY_ISO_LIVE=${LIVE:-0}"
+  -e "OMARCHY_ISO_PERSISTENCE=$OMARCHY_ISO_PERSISTENCE"
   -e "OMARCHY_INSTALL_DEBUG=${OMARCHY_INSTALL_DEBUG:-}"
   -e "HOST_UID=$(id -u)"
   -e "HOST_GID=$(id -g)"
@@ -177,6 +201,12 @@ DOCKER_ARGS=(
 # Live-build airootfs overlay (Omarchy Live addition).
 if [[ -d "$BUILD_ROOT/configs-live" ]]; then
   DOCKER_ARGS+=(-v "$BUILD_ROOT/configs-live:/configs-live:ro")
+fi
+
+# Persistence overlay (Omarchy Live addition): only mounted on persistence
+# builds, so the builder can't accidentally include it on an ephemeral one.
+if [[ $OMARCHY_ISO_PERSISTENCE != none ]]; then
+  DOCKER_ARGS+=(-v "$BUILD_ROOT/configs-live-persist:/configs-live-persist:ro")
 fi
 
 if [[ -n $LOCAL_OMARCHY_PATH ]]; then
@@ -228,6 +258,7 @@ fi
 latest_iso=$(\ls -t "$BUILD_RELEASE_PATH"/*.iso | head -n1)
 iso_suffix="$OMARCHY_ISO_REF"
 [[ -n $LIVE ]] && iso_suffix="$iso_suffix-live"
+[[ $OMARCHY_ISO_PERSISTENCE != none ]] && iso_suffix="$iso_suffix-$OMARCHY_ISO_PERSISTENCE"
 iso_ref="${latest_iso%.*}-$iso_suffix.iso"
 mv -f "$latest_iso" "$iso_ref"
 

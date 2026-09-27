@@ -226,6 +226,66 @@ if [[ ${OMARCHY_ISO_LIVE:-0} == 1 ]]; then
   fi
 fi
 
+# ─────────────────────────────────────────────────────────────────────────────
+# Omarchy Live persistence (Phase 3).
+#
+# archiso already persists the root overlay when cow_device is set; our
+# omarchy-persist initramfs hook fills that in from a filesystem labelled
+# OMARCHY-PERSIST, but only when the boot entry passes omarchy.persist=auto.
+# On --persistence builds only: install that hook (configs-live-persist) and
+# inject the persistent desktop entry into the live menus. The menu files keep
+# a single source of truth (configs-live) and carry a marker line so ephemeral
+# builds stay free of persistence machinery.
+# ─────────────────────────────────────────────────────────────────────────────
+if [[ ${OMARCHY_ISO_LIVE:-0} == 1 && ${OMARCHY_ISO_PERSISTENCE:-none} != none ]]; then
+  echo "Omarchy Live: enabling ${OMARCHY_ISO_PERSISTENCE} persistence."
+  if [[ -d /configs-live-persist ]]; then
+    cp -r /configs-live-persist/* "$build_cache_dir/"
+  else
+    echo "ERROR: OMARCHY_ISO_PERSISTENCE=${OMARCHY_ISO_PERSISTENCE} but /configs-live-persist is not mounted" >&2
+    exit 1
+  fi
+
+  persist_snippets=$(mktemp -d)
+  cat >"$persist_snippets/grub" <<'EOF'
+menuentry "Omarchy Live — Desktop (persistent) (%ARCH%, ${archiso_platform})" --class arch --class gnu-linux --class gnu --class os --id 'live-persistent' {
+    set gfxpayload=keep
+    linux /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux-t2 archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% omarchy.mode=desktop omarchy.persist=auto quiet splash xe.enable_panel_replay=0 initramfs_async=0
+    initrd /%INSTALL_DIR%/boot/%ARCH%/initramfs-linux-t2.img
+}
+EOF
+  cat >"$persist_snippets/loopback" <<'EOF'
+menuentry "Omarchy Live — Desktop (persistent) (%ARCH%, ${archiso_platform})" --class arch --class gnu-linux --class gnu --class os --id 'live-persistent' {
+    set gfxpayload=keep
+    linux /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-linux-t2 archisobasedir=%INSTALL_DIR% img_dev=UUID=${archiso_img_dev_uuid} img_loop="${iso_path}" omarchy.mode=desktop omarchy.persist=auto quiet splash xe.enable_panel_replay=0 initramfs_async=0
+    initrd /%INSTALL_DIR%/boot/%ARCH%/initramfs-linux-t2.img
+}
+EOF
+  cat >"$persist_snippets/syslinux" <<'EOF'
+LABEL livepersist
+TEXT HELP
+Boot the Omarchy Live desktop with persistence. Changes are written to a
+filesystem labelled OMARCHY-PERSIST; without one it boots ephemeral.
+ENDTEXT
+MENU LABEL Omarchy Live — Desktop (^persistent) (x86_64, BIOS)
+LINUX /%INSTALL_DIR%/boot/x86_64/vmlinuz-linux-t2
+INITRD /%INSTALL_DIR%/boot/x86_64/initramfs-linux-t2.img
+APPEND archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% omarchy.mode=desktop omarchy.persist=auto quiet splash xe.enable_panel_replay=0 initramfs_async=0
+EOF
+
+  inject_at_marker() {
+    local file="$1" snippet="$2"
+    awk -v marker='# OMARCHY_PERSIST_ENTRY' -v snippet="$snippet" '
+      $0 == marker { while ((getline line < snippet) > 0) print line; close(snippet); next }
+      { print }
+    ' "$file" >"$file.tmp" && mv "$file.tmp" "$file"
+  }
+  inject_at_marker "$build_cache_dir/grub/grub.cfg" "$persist_snippets/grub"
+  inject_at_marker "$build_cache_dir/grub/loopback.cfg" "$persist_snippets/loopback"
+  inject_at_marker "$build_cache_dir/syslinux/archiso_sys-linux.cfg" "$persist_snippets/syslinux"
+  rm -rf "$persist_snippets"
+fi
+
 # Collect every package we want available in the offline mirror.
 declare -a all_packages
 mapfile -t all_packages < <(
