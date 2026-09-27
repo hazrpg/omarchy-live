@@ -1,145 +1,117 @@
-# Omarchy ISO
+# Omarchy Live
 
-The Omarchy ISO is the only supported way to install Omarchy. It ships the Omarchy Configurator, installs Arch Linux, installs the Omarchy packages from the bundled mirror, runs target system setup in the chroot, creates the user, and runs `omarchy-setup-user` for that user.
+An **unofficial, community-built live edition** of [Omarchy](https://omarchy.org) — boot a full Omarchy desktop (Hyprland + omarchy-shell) from a USB stick, try it on your hardware, install it when you're ready, and optionally keep your changes across reboots.
 
-## Downloading the latest ISO
+> [!WARNING]
+> **Not affiliated with or endorsed by Omarchy or Omacom.** "Omarchy" is a pending trademark of the Omarchy project. This project must always identify itself as an **unofficial community project** — see [docs/branding-legal.md](docs/branding-legal.md).
 
-See the ISO link on [omarchy.org](https://omarchy.org).
+## Why this exists
 
-Every published ISO has a `.sha256` beside it at the same URL. Download both into the same directory and check the ISO before writing it to a USB stick:
+Upstream ships an **installer ISO only**. It boots straight into the Omarchy installer, which wipes or partitions a real disk — there is no "try before you install" desktop mode. The community has asked repeatedly:
 
-```bash
-sha256sum -c omarchy-3.0.iso.sha256
-```
+- [Discussion #4442 — \[Feature Request\] Omarchy Live ISO](https://github.com/omacom/omarchy/discussions/4442) (49 👍)
+- [Issue #2408 — \[Feature Request\] Omarchy Live ISO](https://github.com/omacom/omarchy/issues/2408) (converted to the discussion above)
 
-Corruption anywhere in the ISO is worth catching before the write, and corruption in the bundled package mirror is worth catching most: the mirror lives inside the ISO and the installer reads it straight off the medium, so those bytes surface minutes into the install as a pacman "invalid or corrupted package" error rather than as anything that names the download. Corruption elsewhere is louder and earlier — it stops the medium booting or mounting. There is a `.sig` beside the ISO too for anyone who wants to verify it against the Omarchy signing key.
+The position from the project is effectively "commit to installing it or don't", and upstream directs Linux users to the installer ISO ("On Linux, the ISO is the way in"). Mac and Windows users get [`try-omarchy`](https://github.com/omacom/try-omarchy) VMs; Linux users get nothing comparable. That's the gap this project fills.
 
-## Creating the ISO
+A live ISO adds:
 
-Run `./bin/omarchy-iso-make`; output goes into `./release`. By default the ISO uses the Omarchy packages and tracks the `quattro` branch, from the stable mirror. Pass `--edge` to use `omarchy-dev` and `omarchy-settings-dev` from the edge mirror.
+- **Try before you commit** — check hardware compatibility, Wi-Fi, GPU, trackpad, and the super-key-heavy workflow without touching a disk.
+- **Ephemeral travel OS** — carry your environment on a stick; nothing is left behind on the host.
+- **VM-safe exploration** — no partitioning, no dual-boot gymnastics, no bootloader risk.
+- **Demos, demos stations, rescue-ish use** — boot a beautiful, working desktop on almost anything.
 
-For local development, build the ISO from sibling checkouts:
+## What you'll get (planned)
 
-```bash
-./bin/omarchy-iso-make --local-source ../omarchy-installer ../omarchy-pkgs
-```
+One ISO, several boot paths (final naming is part of Phase 2):
 
-Despite the local folder name, the first argument is the Omarchy source checkout (runtime commands, configs, setup scripts, themes, shell, migrations). The installer itself lives in this ISO repo.
+| Boot menu entry | What it does | Kernel param |
+| --- | --- | --- |
+| **Omarchy Live — Desktop** (default) | Boots the full Omarchy desktop, ephemeral (RAM overlay) | `omarchy.mode=desktop` |
+| **Omarchy Live — Desktop (persistent)** | Same, but changes survive reboots (on persistence-enabled builds) | `omarchy.mode=desktop omarchy.persist=auto` |
+| **Omarchy Installer** | The stock, unmodified upstream install flow | `omarchy.mode=installer` |
+| **Install Omarchy from the live desktop** | Launcher inside the running session that starts the installer | (in-session launcher) |
 
-Use `--dev` or `--rc` to build against those package channels. Both `--dev` and `--edge` select the dev packages from the edge mirror.
+Persistence is a **build-time choice** (ephemeral / partition / Ventoy), so you can produce the ISO that fits your use case. See [docs/persistence.md](docs/persistence.md).
 
-## Autoinstall
+## Status
 
-The shipped ISO installs itself with no keyboard when it finds its configuration on a second drive. Attach a drive labeled `cidata` alongside the ISO and the installer copies the config off it and skips the configurator; with no such drive, nothing changes and the wizard runs as usual. No rebuild, no extra boot entry.
+🚧 **Pre-implementation.** This repo currently contains the plan and design docs. No ISO has been built from this fork yet.
 
-`cidata` is the cloud-init `NoCloud` label, so Proxmox, libvirt, and Packer already know how to attach one.
+| Phase | Description | Status |
+| --- | --- | --- |
+| 0 | Baseline: fork upstream, build the stock ISO locally, verify in QEMU | ⏳ planned |
+| 1 | Spike: boot the Omarchy desktop from the live root | ⏳ planned |
+| 2 | Boot modes: desktop / installer / install-from-live menu | ⏳ planned |
+| 3 | Persistence: ephemeral / partition / Ventoy | ⏳ planned |
+| 4 | CI: GitHub Actions build workflow + release tooling | ⏳ planned |
+| 5 | Hardening: hardware matrix, docs, branding | ⏳ planned |
+| 6 | Stretch: aarch64, encrypted persistence, more | ⏳ future |
 
-### Configuration files
+Full details in **[PLAN.md](PLAN.md)**.
 
-These are the configurator's own output files, so the way to get a starting set is to run one interactive install and copy what it wrote into `/root`.
+## Documentation
 
-| File | Required | Purpose |
-|------|----------|---------|
-| `user_configuration.json` | Yes | archinstall config: disk, hostname, timezone, keyboard |
-| `user_credentials.json` | Yes | Username and password hash |
-| `user_full_name.txt` | No | Git full name |
-| `user_email_address.txt` | No | Git email |
-| `user_encrypt_installation.txt` | No | `true` when `user_configuration.json` carries a `disk_encryption` block; defaults to false |
-| `authorized_keys` | No | SSH public keys in sshd's own format, one per line |
-| `tailscale_authkey` | No | Tailscale auth key; the machine joins your tailnet on first boot |
+| Doc | Contents |
+| --- | --- |
+| [PLAN.md](PLAN.md) | Master plan: phases, decisions, risks, open questions |
+| [docs/architecture.md](docs/architecture.md) | How the upstream ISO is built/booted and where the live mode hooks in |
+| [docs/boot-modes.md](docs/boot-modes.md) | Desktop / installer / install-from-live design |
+| [docs/persistence.md](docs/persistence.md) | Ephemeral, partition, and Ventoy persistence design |
+| [docs/testing.md](docs/testing.md) | Unit, QEMU, acceptance, and hardware test workflow |
+| [docs/upstream-research.md](docs/upstream-research.md) | Research notes, upstream facts, precedents, references |
+| [docs/branding-legal.md](docs/branding-legal.md) | Trademark, licensing, and naming rules for this project |
+| [AGENTS.md](AGENTS.md) | Working rules for AI agents (and humans) in this repo |
 
-Both required files must be present or the installer falls back to the configurator. Generate the password hash for `user_credentials.json` with `openssl passwd -6 "yourpassword"`.
+## Building (planned interface)
 
-Encryption itself is configured by the `disk_encryption` block inside `user_configuration.json` — which carries the passphrase in plaintext, so treat a drive built from an encrypted install accordingly. The flag file must match it: it drives the encrypted install's SDDM autologin and the final boot validation, not the encryption.
-
-`authorized_keys` is the same file sshd reads — copy your own or write one key per line:
-
-```
-ssh-ed25519 AAAA... you@host
-```
-
-When `authorized_keys` is present, autoinstall installs it as the user's `~/.ssh/authorized_keys`, enables `sshd`, and adds a `ufw allow ssh` rule — a stock Omarchy install ships openssh with the service disabled and its firewall opens neither port 22 nor anything else beyond LocalSend. Networking needs nothing extra; NetworkManager is already enabled with DHCP. Password SSH authentication is left at the distro default. An `authorized_keys` with no usable keys fails the install rather than producing a machine nobody can reach.
-
-When `tailscale_authkey` is present (one key, blank lines and `#` comments ignored), the install adds the `tailscale` package from the ISO's bundled mirror — nothing is fetched from the network at install or boot — and stages the join for first boot: the key lands at `/etc/tailscale/authkey` (root-only), `tailscaled` is enabled, ufw allows traffic in on `tailscale0`, and a background unit runs `tailscale up` once the network is actually up, retrying until it succeeds without holding up the boot. After a successful join the key is deleted and the unit disables itself; until then both survive reboots, so a machine installed offline joins whenever it first gets connectivity. The node appears on the tailnet under the configured hostname. Use a reusable, pre-authorized (tagged) key so one drive image serves many machines — or an ephemeral key for disposable VMs.
-
-### Building the drive
-
-```bash
-mkdir cidata
-cp user_configuration.json user_credentials.json authorized_keys cidata/
-genisoimage -output cidata.iso -volid cidata -joliet -rock cidata/
-```
-
-### Proxmox example
+> The flags below are the proposed interface; they will be finalised in Phase 2 and are not implemented yet.
 
 ```bash
-qm create 101 --name my-omarchy \
-  --bios ovmf --machine q35 --cpu host --cores 4 --memory 8192 \
-  --ostype l26 --scsihw virtio-scsi-single \
-  --efidisk0 local-lvm:0,efitype=4m,pre-enrolled-keys=0 \
-  --scsi0 local-lvm:40,discard=on,iothread=1 \
-  --net0 virtio,bridge=vmbr0 --vga virtio --serial0 socket \
-  --ide2 local:iso/omarchy.iso,media=cdrom \
-  --ide3 local:iso/cidata.iso,media=cdrom \
-  --boot order='scsi0;ide2'
+# One-time: clone the fork (this repo will become a fork of omacom/omarchy-iso)
+git clone <this-repo> && cd omarchy-live
 
-qm start 101
+# Build a live ISO (ephemeral, desktop + installer modes)
+./bin/omarchy-iso-make --live
+
+# Build a live ISO with partition persistence support
+./bin/omarchy-iso-make --live --persistence=partition
 ```
 
-Boot order is disk first: the empty disk falls through to the ISO on the first boot, and the installed system boots from disk afterwards. The machine reboots into Omarchy on its own when the install finishes.
+Requirements:
 
-Encrypted autoinstalls are not fully unattended — the LUKS passphrase prompt still needs someone at the first boot.
+- Linux x86_64 host with **Docker** (the build runs a privileged Arch container)
+- **≥ 50 GB free disk** — the build downloads Omarchy's full offline package mirror plus working directories
+- **QEMU 8+** for local testing (optional but strongly recommended)
+- An ~8 GB USB stick to write the resulting ISO (size estimate — the live variant carries the full desktop)
 
-## Testing the ISO
+## Repository layout
 
-Run `./bin/omarchy-iso-boot [release/omarchy.iso]`.
+Current (docs phase):
 
-Run `./test/all` for the fast, VM-free tests under `test/unit/`, which cover cidata autoinstall loading and the orchestrator's phases without needing a built ISO.
-
-To exercise installation alongside existing Windows-style partitions, run
-`./bin/omarchy-iso-test-windows-disk [release/omarchy.iso]`. It creates a
-synthetic disk in `/tmp` with an existing ESP and data partition plus ample
-unallocated space, then offers to start an interactive installation on it. The
-fixture exercises Windows partition preservation but does not contain Windows.
-
-## Acceptance testing the ISO
-
-Run `./bin/omarchy-iso-test [release/omarchy.iso]` to install the ISO into a headless VM by driving the real interactive install flow — the harness reads each screen via QMP screendumps + OCR and answers with virtual keystrokes, so the configurator wizard, install dashboard, reboot prompt, and SDDM login are all exercised exactly as a user would. It then boots the installed system, sends real VM keyboard shortcuts for the primary shell and window-management actions, and runs the in-guest acceptance suite (`test/acceptance` in the omarchy repo). The suite checks session and service health, the complete core-package manifest, user defaults, representative applications, menus, panels, live weather, launchers, visual selectors, notifications, clipboard, and other interactive shell behavior.
-
-Visual checkpoints are saved as `success-<step>.png` or `failure-<step>.png` alongside the serial and install logs in `test-runs/<iso>/runs/<timestamp>/`. Independent test files and applications continue after a failure so one broken surface does not hide the rest of the report. The harness then stops the VM and opens the ordered screenshots in `imv` for quick visual review.
-
-The harness syncs the acceptance suite from `$OMARCHY_PATH` when it is available. The install phase produces a reusable base image, so iterating against another checkout is fast:
-
-```bash
-./bin/omarchy-iso-test release/omarchy.iso --install-only        # once per ISO
-./bin/omarchy-iso-test release/omarchy.iso --reuse-base \
-  --sync-omarchy ../omarchy                                      # fast loop against local tests
+```
+.
+├── README.md               ← you are here
+├── AGENTS.md               ← agent/human working rules
+├── PLAN.md                 ← master plan
+└── docs/
+    ├── architecture.md
+    ├── boot-modes.md
+    ├── branding-legal.md
+    ├── persistence.md
+    ├── testing.md
+    └── upstream-research.md
 ```
 
-Pass `--encrypt` to drive the encrypted install flow (including typing the LUKS passphrase at boot) instead of the unencrypted one. Pass `--no-preview` to collect the same visual artifacts without opening them in `imv` when the run finishes.
+Later (after Phase 0), this repo becomes a fork of [`omacom/omarchy-iso`](https://github.com/omacom/omarchy-iso), keeping upstream's layout (`bin/`, `builder/`, `configs/`, `test/`) with our live additions in clearly separated directories so upstream merges stay cheap.
 
-## Integration testing the ISO
+## Credits
 
-Scenarios under `test/integration.d/` boot a real ISO install in QEMU and assert on what the running system actually does. The runner installs the ISO once — unattended, from a generated cidata drive — and saves the result as a reusable base image; every scenario then boots a throwaway overlay of that base with its own copy of the firmware vars, so neither disk nor NVRAM state leaks between runs. Shared machinery (VM lifecycle, QMP screendump + OCR console driving, virtual keystrokes, guest SSH, the cidata build) lives in `test/integration.d/base-test.sh`, so a new scenario is one file.
+- [Omarchy](https://omarchy.org) by DHH and contributors — the distro and its installer/runtime packages.
+- [`omacom/omarchy-iso`](https://github.com/omacom/omarchy-iso) — the official ISO build system this project forks.
+- [Arch `archiso`](https://gitlab.archlinux.org/archlinux/archiso) — the live-image tooling everything rests on.
+- Prior art and inspiration: [ArchBang's Omarchy live experiment](https://archbang.org/2026/08/22/omarchy-running-as-a-live-iso/), [`28allday/omarchy-deck-iso`](https://github.com/28allday/omarchy-deck-iso), [`tahayvr/omarchyiso`](https://github.com/tahayvr/omarchyiso), [`stevepresley/omarchy-advanced-iso`](https://github.com/stevepresley/omarchy-advanced-iso).
 
-```bash
-./test/integration release/omarchy.iso                   # install once, run all scenarios
-./test/integration release/omarchy.iso --reuse-base      # fast loop against the saved base
-./test/integration release/omarchy.iso factory-reset     # a single named scenario
-```
+## License
 
-The first scenario is `factory-reset`: it proves `omarchy-system-factory-reset` hands a machine on without destroying a shared ESP. The installed ESP gets a Windows entry with payload plus a second Linux cloned under a foreign machine-id with its own boot directory and UKIs; a real factory reset is then driven through a guest pty, and the harness asserts the foreign entries survive both the staged reset and first-boot provisioning, that the old Omarchy identity is fully retired, and that the machine reaches first-boot setup unattended.
-
-Artifacts — screenshots, the fixtured/staged/final `limine.conf`, the reset typescript, and the factory-reset log — land under `test-runs/<iso>-integration/runs/<timestamp>-<scenario>/`, and `--no-preview` skips the `imv` review just like the acceptance harness.
-
-## Signing the ISO
-
-Run `./bin/omarchy-iso-sign [release/omarchy.iso]`. The signing key is retrieved from the shared Omarchy vault with the 1Password CLI.
-
-## Uploading the ISO
-
-Run `./bin/omarchy-iso-upload [release/omarchy.iso]`. This requires rclone configuration (`rclone config`). The `.sig` and `.sha256` sidecars go up with the ISO when they exist beside it.
-
-## Full release of the ISO
-
-Run `./bin/omarchy-iso-release VERSION` to create, test, sign, and upload the ISO in one flow. Add `--rc` to release an RC build instead.
+Upstream Omarchy and its ISO builder are MIT-licensed; this fork will carry the same MIT license with upstream attribution. Docs in this repository are MIT as well. See [docs/branding-legal.md](docs/branding-legal.md).

@@ -1,0 +1,87 @@
+# Testing
+
+How we verify the live ISO at every layer. Upstream's harness is reused wherever possible — the more we lean on it, the cheaper our fork stays.
+
+> Status: design. Commands below are upstream's until Phase 0 lands the fork; our additions are marked planned.
+
+## Test layers
+
+| Layer | What it proves | How | Cost |
+| --- | --- | --- | --- |
+| **Unit** (`./test/all`) | Shell/Python logic: cidata loading, phases, partitioning maths, pruning, keyboard | VM-free shell/Python tests under `test/unit/` | seconds |
+| **Build smoke** | The ISO builds reproducibly from a clean checkout | `./bin/omarchy-iso-make` (+ CI in Phase 4) | ~20–60 min |
+| **Boot smoke** | The ISO boots in a VM at all | `./bin/omarchy-iso-boot release/*.iso` | minutes |
+| **Installer regression** | Stock install flow still works (our #1 invariant) | `./bin/omarchy-iso-test release/*.iso` — OCR-driven headless VM install + acceptance suite | ~20–40 min |
+| **Live desktop acceptance** (planned `./test/live`) | Live root boots to a working desktop | Reuse the QMP screendump + OCR machinery from `bin/omarchy-iso-test`; assert session up, shell running, terminal opens | minutes |
+| **Persistence** (planned `test/live.d/persistence-*`) | Marker files survive/don't survive reboots; discovery handles absent devices | QEMU with a virtual persistence disk; scripted reboots | minutes |
+| **Integration scenarios** (`./test/integration`) | Installed-system behaviours (e.g. factory reset) | Upstream scenarios under `test/integration.d/` | long |
+| **Hardware matrix** | Real GPUs, firmware, keyboards, T2 Macs | Manual runs on real machines; results recorded below | days |
+
+Notes:
+
+- `bin/omarchy-iso-test` drives the *real* wizard/install via QMP screendumps + OCR, and then boots the installed system to run Omarchy's in-guest acceptance suite (`test/acceptance` in the omarchy repo). It can reuse a base image (`--install-only` / `--reuse-base`) — exploit that for fast iteration.
+- Artifacts land under `test-runs/<iso>/runs/<timestamp>/` (screenshots + serial + install logs) and `test-runs/<iso>-integration/…`. These directories are git-ignored.
+- If the harness needs extra host tools (QEMU, OCR, image viewer), record them here when confirmed — `bin/omarchy-iso-test` does its own dependency checks and is the source of truth.
+
+## Local dev loop
+
+Planned fast path for live-mode work once Phase 1 exists:
+
+```bash
+# 1. stock build once (cache warms)
+./bin/omarchy-iso-make
+
+# 2. live build using caches
+./bin/omarchy-iso-make --live
+
+# 3. boot it
+./bin/omarchy-iso-boot release/omarchy-live-*.iso
+
+# 4. quick live check (once test/live exists)
+./test/live release/omarchy-live-*.iso
+
+# 5. before pushing: the expensive invariant
+./test/all && ./bin/omarchy-iso-test release/omarchy-live-*.iso
+```
+
+Budget expectations to confirm in Phase 0: build wall time, cache effectiveness (`--no-cache` comparison), ISO size, QEMU boot time (ephemeral vs persistent).
+
+## Boot matrix (per release candidate)
+
+| Axis | Values | Notes |
+| --- | --- | --- |
+| Firmware | UEFI, BIOS | Both bootmodes are in `profiledef.sh` |
+| Machine | QEMU q35 (UEFI), QEMU i440fx (BIOS) | Dev loop |
+| GPU | virtio-gpu, std VGA/QXL | Wayland needs a usable KMS path |
+| RAM | 2 GB, 4 GB, 8 GB | Ephemeral overlay is RAM-backed; find the floor |
+| Persistence | none / partition / Ventoy | Persistent boots only on enabled builds |
+| Mode | desktop, installer, install-from-live | All three per `docs/boot-modes.md` |
+
+## Hardware matrix (Phase 5)
+
+Record results in a table like this as machines are tested (keep it honest — only mark what was actually run):
+
+| Machine | Firmware | GPU | Result | Notes |
+| --- | --- | --- | --- | --- |
+| *(e.g. T2 MacBook)* | UEFI | Intel | ⏳ | `linux-t2` kernel exists for this |
+| *(generic ThinkPad)* | UEFI | Intel iGPU | ⏳ | |
+| *(NVIDIA desktop)* | UEFI | NVIDIA | ⏳ | nouveau vs nvidia — see risks R3 |
+| *(VM: QEMU)* | UEFI/BIOS | virtio | ⏳ | primary dev target |
+
+## USB / real-media checks (Phase 3+)
+
+- Flash with `dd`/balenaEtcher/caligula; boot on real hardware (not just QEMU).
+- Persistence partition creation helper: run it, boot the persistent entry, verify `meta.json` and overlay writes.
+- Ventoy: ISO-as-file boot; persistence per whatever Phase 3 validates.
+- Re-plug on a different port/machine: discovery must be label-based.
+
+## CI (Phase 4)
+
+- `.github/workflows/build-iso.yml` mirrors upstream's `nightly-build.yml` pattern: privileged nested Docker on an Ubuntu runner, artifact upload.
+- CI proves *buildability*, not hardware compatibility. Keep unit tests + a build + (if feasible) a headless boot smoke in CI; keep QEMU desktop checks local.
+
+## What we deliberately don't test
+
+- Exhaustive GPU/game compatibility — out of scope for v1 (documented in `PLAN.md` §2).
+- Secure Boot boot — not supported (same as upstream).
+- x86 32-bit, aarch64 — out of scope.

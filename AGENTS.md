@@ -1,0 +1,94 @@
+# AGENTS.md
+
+Working rules for AI agents (and humans) contributing to **Omarchy Live** — an unofficial live CD/USB edition of Omarchy, built by forking [`omacom/omarchy-iso`](https://github.com/omacom/omarchy-iso) (which itself builds on Arch's `archiso`).
+
+Read this file before making changes. It exists so parallel agents don't fight each other, regress upstream behaviour, or step on trademarks.
+
+## Current repository status
+
+This repo is in the **docs phase**. It contains only `README.md`, `AGENTS.md`, `PLAN.md`, and `docs/`. There is no forked build system checked in yet.
+
+- Planning documents: `PLAN.md`, `docs/*.md` — keep them truthful and up to date as work lands.
+- When Phase 0 starts, this directory becomes a **fork of `omacom/omarchy-iso`** (branch `quattro`). See [PLAN.md](PLAN.md).
+
+## Non-negotiable rules
+
+1. **Unofficial, always.** Never present this project, its ISOs, or its metadata as official Omarchy. No upstream logos, wordmarks, or "Omarchy" plain-name branding in ISO metadata; use "Omarchy Live (unofficial community project)" or similar. See [docs/branding-legal.md](docs/branding-legal.md).
+2. **Never regress the stock installer path.** The upstream installer flow (`omarchy.mode=installer`, `.automated_script.sh` → configurator → dashboard → orchestrator) must keep working exactly as upstream does. Live mode is *additive*. Any change to shared files must be proven not to alter the installer path (see Definition of Done).
+3. **Keep the upstream diff small and rebasable.** Prefer new files in clearly named directories (e.g. `live/`, `configs-live/` or upstream-compatible `configs/` additions) and surgical edits to upstream files. Every upstream file we touch must be listed in `docs/architecture.md` ("files we modify") so rebases are mechanical.
+4. **No secrets, ever.** Never commit `user_configuration.json`, `user_credentials.json`, cidata content, LUKS passphrases, SSH keys, or Tailscale auth keys — upstream autoinstall configs contain plaintext secrets. If a test needs them, generate into `test-runs/` or `/tmp` and keep them git-ignored.
+5. **Don't claim what hasn't been tested.** Docs and commit messages must distinguish *planned*, *implemented*, and *validated in QEMU / on hardware*. Update the Status tables in `README.md` and `PLAN.md` when something actually works.
+6. **MIT obligations.** Keep upstream `LICENSE` and attribution; state modifications in file headers where meaningful.
+
+## Where changes go (planned map)
+
+| Area | Location | Notes |
+| --- | --- | --- |
+| Live provisioning (user creation, config seeding) | new: `live/provisioning/` (name TBC in Phase 1) | Runs either at build-time in the mkarchiso container or at first live boot — decision in Phase 1 spike |
+| Live-only airootfs files (SDDM autologin, boot dispatcher) | `configs/airootfs/...` additions | New executables **must** be added to `file_permissions` in `configs/profiledef.sh` or they land mode 644 and won't run |
+| Boot mode plumbing | `configs/grub/`, `configs/syslinux/`, `configs/efiboot/` | Add entries for all firmware paths; keep `%INSTALL_DIR%` / `%ARCHISO_UUID%` placeholders |
+| Build orchestration | `bin/omarchy-iso-make`, `builder/build-iso.sh` | Add `--live` and `--persistence=...`; default behaviour stays upstream-stock so sync tests are trivial |
+| Live-specific package selection | `builder/` package lists | Desktop packages go into the **live root**, not only the offline mirror |
+| Persistence | new initramfs hook / systemd unit | See `docs/persistence.md`; validate before claiming support |
+| Tests | `test/unit/`, `test/integration.d/`, new `test/live.d/` | Reuse the existing QMP screendump + OCR harness |
+
+## Build & test commands
+
+Upstream commands (available after Phase 0; verify against the fork's script headers — they are the source of truth):
+
+```bash
+./bin/omarchy-iso-make                 # stock upstream build (regression baseline)
+./bin/omarchy-iso-boot release/*.iso   # boot an ISO in QEMU
+./test/all                             # fast VM-free unit tests
+./bin/omarchy-iso-test release/*.iso   # full install acceptance test (headless VM, OCR-driven)
+./test/integration release/*.iso       # integration scenarios
+```
+
+Planned additions (not implemented yet):
+
+```bash
+./bin/omarchy-iso-make --live
+./bin/omarchy-iso-make --live --persistence=partition
+./test/live                            # boot live desktop in QEMU and assert it's alive
+```
+
+Environment notes:
+
+- The build needs **Docker** (privileged container) and **≥ 50 GB free disk**.
+- Don't run privileged Docker builds concurrently with other disk-hungry work; builds are I/O heavy.
+- Record any new host dependency in `docs/testing.md`.
+
+## Conventions
+
+- **Bash**: `#!/bin/bash` or `#!/usr/bin/env bash`, `set -euo pipefail`, shellcheck-clean where the file already opts in.
+- **Python** (orchestrator): match the existing stdlib-only style in `configs/airootfs/usr/share/omarchy-iso/orchestrator/`.
+- **Naming**: new commands use the `omarchy-live-*` prefix; kernel params use the `omarchy.` namespace (`omarchy.mode=`, `omarchy.persist=`).
+- **Comments** explain *why*, not *what*; upstream code is heavily commented for maintainers — match that bar for non-obvious decisions.
+- **Commits**: small, focused, one concern each. Prefix with the area touched (`live:`, `persistence:`, `ci:`, `docs:`).
+- **Docs**: any behaviour change updates the relevant doc in the same commit. `PLAN.md` status columns change only on real progress.
+
+## Upstream sync workflow
+
+1. Add upstream: `git remote add upstream https://github.com/omacom/omarchy-iso.git`
+2. Track branch `quattro` (upstream's active branch).
+3. Keep our work on a branch (e.g. `live/main`) and rebase onto `upstream/quattro` regularly; resolve conflicts per the "files we modify" map.
+4. After every rebase: build a **stock** ISO (`./bin/omarchy-iso-make`) and smoke-boot it. That is the cheapest insurance against silent divergence.
+
+## Definition of done
+
+A change is done when:
+
+- [ ] `./test/all` passes.
+- [ ] For boot-chain changes: a stock-installer ISO still boots and installs in QEMU, and a live ISO still boots to the desktop (as applicable).
+- [ ] For new executables under `airootfs/`: `file_permissions` entries added.
+- [ ] Docs updated (`PLAN.md` status, relevant `docs/` file).
+- [ ] No secrets or generated artifacts added to git (`release/`, `work/`, `test-runs/`, `*.iso` are ignored).
+- [ ] Commit message says what was validated and how.
+
+## Useful context
+
+- Upstream ISO builder: <https://github.com/omacom/omarchy-iso> (see `builder/build-iso.sh`, `configs/profiledef.sh`, `bin/omarchy-iso-make`).
+- Upstream runtime/installer: <https://github.com/omacom/omarchy> (`install/`, branch `quattro`).
+- ArchISO profile docs: <https://wiki.archlinux.org/title/Archiso> and `/usr/share/doc/archiso/README.profile.rst`.
+- Why a live ISO, community demand: <https://github.com/omacom/omarchy/discussions/4442>.
+- Research notes and precedents: [docs/upstream-research.md](docs/upstream-research.md).

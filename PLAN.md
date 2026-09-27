@@ -1,0 +1,203 @@
+# Plan: Omarchy Live — an unofficial live CD/USB for Omarchy
+
+**Status:** pre-implementation (docs established) · **Started:** 2026-09-27 · **Owner:** hazlabs
+
+## 1. Goal
+
+Produce a **live ISO** for Omarchy: boot a fully working Omarchy desktop (Hyprland + omarchy-shell) from USB/optical media **without installing**, with an option to install afterwards. Ship it as an unofficial community fork of the official ISO builder.
+
+### Success criteria
+
+1. A single ISO that boots to a **working, ephemeral Omarchy desktop** on real hardware (UEFI + BIOS) and in VMs.
+2. The **stock installer flow remains available and unmodified** — from the boot menu and from inside the live session.
+3. **Persistence** (partition and Ventoy styles) available on builds configured for it; ephemeral by default.
+4. Reproducible local builds and a GitHub Actions workflow that builds release ISOs.
+5. Clear "unofficial community project" labelling everywhere — no trademark confusion.
+
+## 2. Non-goals
+
+- Not a replacement for the official installer ISO; not an official product; no implied endorsement.
+- Not aiming for full GPU parity on all hardware in v1 (NVIDIA/Apple T2 have known constraints — see risks).
+- No aarch64 in v1 (upstream itself only has a plan for it).
+- No guarantee that live-session changes can be turned into an installed system ("persist to disk" style) — v1 installs fresh via the normal installer.
+- Not a rescue/forensics distro — though a live shell comes for free.
+
+## 3. Key findings (research summary)
+
+Full notes with sources: [docs/upstream-research.md](docs/upstream-research.md).
+
+- **The ISO is built in a separate repo.** `omacom/omarchy-iso` (not `omacom/omarchy`) builds the official ISO via `archiso` (`mkarchiso`) seeded from Arch's `releng` profile, inside a **privileged `archlinux:latest` Docker container**. Output lands in `release/`. → **Our fork target is `omacom/omarchy-iso`, branch `quattro`.**
+- **The official ISO is already a live-boot environment — just not a desktop one.** archiso boots a squashfs `airootfs` with an overlay. Upstream's live root ships only the installer + an offline package mirror; the desktop is assembled **on disk** by the installer (pacstrap + chroot setup + `omarchy-setup-user`). → A live desktop means **adding the desktop into the live root and starting a session**, not inventing a new image format.
+- **User provisioning is chrootable.** Upstream already runs system setup "in the chroot" during install, so provisioning outside a booted system is a proven pattern for most steps. Boot-time-only pieces (bootloader, LUKS, snapshots) get skipped in live mode.
+- **Precedents exist.** ArchBang wired Omarchy into a live ISO; `omarchy-deck-iso` proves deep, rebasable forks of `omarchy-iso`; `tahayvr/omarchyiso` and `stevepresley/omarchy-advanced-iso` prove the fork/extension workflow. No one has shipped an Omarchy live desktop ISO yet, but all the load-bearing parts have been demonstrated separately.
+- **Upstream won't build this themselves.** Issue #2408 → Discussion #4442 (49 👍): "commit or don't"; Mac/Windows get `try-omarchy` VMs, Linux users are told the installer ISO is the way in.
+
+## 4. Decisions (locked)
+
+From the scoping session:
+
+| # | Question | Decision |
+| --- | --- | --- |
+| 1 | Boot behaviour | **Desktop by default** ("try it"), **installer option in the boot menu**, and **install-from-live** launcher inside the session |
+| 2 | Persistence | Support **all three** (ephemeral, partition, Ventoy) selectable at **ISO build time** |
+| 3 | Repo strategy | **Local worktree now**, local builds; an upstream-ready **GitHub Actions build workflow** included for later push |
+| 4 | Build host | **Linux + Docker** |
+
+Working title: **Omarchy Live**. Proposed ISO naming: `omarchy-live-YYYY.MM.DD-x86_64[-<persistence>].iso`, label `OMARCHY_LIVE_YYYYMM`. Open question: final public name/repo name before first release (Phase 5).
+
+## 5. Architecture at a glance
+
+```
+upstream:  omacom/omarchy-iso  ──fork──▶  this repo
+              │                             │
+              │ build-iso.sh (Docker)       │ + live packages in airootfs
+              ▼                             ▼
+        archiso releng seed          archiso releng seed (+ live additions)
+              │                             │
+              ▼                             ▼
+        mkarchiso ──▶ omarchy-*.iso   mkarchiso ──▶ omarchy-live-*.iso
+              │                             │
+              ▼                             ▼
+        live root = installer         live root = Omarchy desktop
+        boots to configurator         boots to SDDM autologin → Hyprland
+                                      (menu also offers stock installer path)
+```
+
+Details in [docs/architecture.md](docs/architecture.md).
+
+## 6. Phases
+
+### Phase 0 — Baseline & environment
+
+**Goal:** a known-good stock build and a safe place to iterate.
+
+Tasks:
+- [ ] Free ≥ 50 GB disk on the build host (current host has 28 GB — blocker).
+- [ ] Fork/clone `omacom/omarchy-iso` (`quattro`) into this repo; keep this `README.md`/`AGENTS.md`/`PLAN.md`/`docs/`.
+- [ ] Add `upstream` remote; document the sync workflow (already in `AGENTS.md`).
+- [ ] Build the stock ISO with `./bin/omarchy-iso-make`.
+- [ ] Boot it in QEMU (`./bin/omarchy-iso-boot`) and run `./test/all`.
+- [ ] Record disk/time/artifacts in `docs/testing.md`.
+
+**Acceptance:** stock ISO builds and boots to the upstream configurator in QEMU; unit tests pass; `git` history clean.
+
+### Phase 1 — Spike: Omarchy desktop in the live root (highest risk)
+
+**Goal:** prove a bootable live Omarchy desktop before building any polish.
+
+Approach candidates (spike picks one; all documented in [docs/architecture.md](docs/architecture.md#provisioning-options)):
+- **A. Pre-bake at build time** — install desktop packages into `airootfs` and run chroot-style provisioning during the ISO build (mirrors upstream's chroot install).
+- **B. Provision at first live boot** — systemd oneshot creates the live user and applies configs into the writable overlay before SDDM starts.
+- **C. Hybrid** — system/packages baked at build time, user provisioning at boot.
+
+Tasks:
+- [ ] Add desktop packages (`omarchy`, `omarchy-settings`, `omarchy-nvim`, deps) to the live root package list.
+- [ ] Create the `live` user; enable SDDM autologin to `hyprland-uwsm.desktop` (mirror upstream's installed-system autologin config).
+- [ ] Replace/extend `.automated_script.sh` with a mode dispatcher (`omarchy.mode=`) — installer mode must call the upstream path untouched.
+- [ ] Boot in QEMU; iteratively fix session startup until the Omarchy desktop renders and core apps work.
+- [ ] Document what provisioning steps had to be adapted/skipped (bootloader, snapshots, LUKS, etc.).
+
+**Acceptance:** QEMU boots to a usable Omarchy desktop: bar/shell running, terminal opens, theme switches, agent setup reachable. Known-broken pieces documented.
+
+**Key risk:** `omarchy-setup-user`/system setup assuming a real installed system. Mitigation: adapt/skip, and fall back to boot-time provisioning (option B).
+
+### Phase 2 — Boot modes & menu
+
+**Goal:** one ISO, three paths: Desktop (default), Installer, Install-from-live.
+
+Tasks:
+- [ ] `omarchy.mode=desktop|installer` kernel param wired through grub, syslinux, efiboot (all firmware paths).
+- [ ] Menu entries + help text in `configs/grub/grub.cfg`, `configs/syslinux/*.cfg`, `configs/efiboot/loader/entries/*`.
+- [ ] In-session `omarchy-live-install` launcher (desktop entry + CLI) that runs the stock configurator/orchestrator inside a terminal, refuses to target the boot medium, and handles the post-install reboot prompt.
+- [ ] Installer-mode regression: `./bin/omarchy-iso-test` still passes on the live-fork build.
+
+**Acceptance:** all three paths verified in QEMU; installer regression suite passes.
+
+### Phase 3 — Persistence
+
+**Goal:** ephemeral by default; build-time selection enables persistence.
+
+Tasks:
+- [ ] `--persistence=none|partition|ventoy` build flag; boot entries and initramfs/systemd support only present on enabled builds.
+- [ ] Partition mode: labelled persistence partition (`OMARCHY-PERSIST`) or file-hosted ext4; overlay upper/work on it; helper to add the partition after flashing.
+- [ ] Ventoy mode: validate running as ISO-on-Ventoy and using a Ventoy-exposed persistence device; document exactly what works.
+- [ ] Persistence tests: marker file survives reboot; absent on ephemeral builds; ISO-version change behaviour documented.
+- [ ] Security note: persistence is unencrypted by default (stretch: LUKS-backed).
+
+**Acceptance:** a file written in a persistent session reappears after reboot; ephemeral build drops it; both verified in QEMU; Ventoy path verified on real USB.
+
+### Phase 4 — CI & release tooling
+
+**Goal:** build ISOs without a local Docker host; prepare for GitHub.
+
+Tasks:
+- [ ] `.github/workflows/build-iso.yml` modelled on upstream's `nightly-build.yml` (privileged nested Docker on an Ubuntu runner): inputs for variant/persistence/ref; artifact upload.
+- [ ] Release flow: versioning, checksums; signing optional (upstream uses 1Password — decide our own policy).
+- [ ] Cache strategy for the offline mirror to keep CI builds tolerable.
+- [ ] README badge/status once green.
+
+**Acceptance:** workflow produces a bootable live ISO artifact from a clean checkout.
+
+### Phase 5 — Hardening, hardware matrix, docs
+
+**Goal:** something you'd hand to a stranger.
+
+Tasks:
+- [ ] Hardware matrix runs: T2 Mac, generic laptop (Intel/AMD), NVIDIA desktop, VM (virtio-gpu), BIOS + UEFI. Record results in `docs/testing.md`.
+- [ ] Decide keyboard/kernel questions: stock `linux` vs `linux-t2` (upstream live boots `linux-t2`; a general live ISO may want stock as default with T2 as an option).
+- [ ] ISO size measurement + trimming pass (live root + offline mirror are heavy; decide what the live build can drop).
+- [ ] Branding/metadata audit per `docs/branding-legal.md`.
+- [ ] User-facing docs: flashing, persistence setup, troubleshooting, FAQ.
+
+**Acceptance:** test matrix documented; ISO labelled/attributed correctly; a fresh user can follow the README to flash and boot.
+
+### Phase 6 — Stretch
+
+- Encrypted persistence; "install to disk from live including my changes"; aarch64 (align with upstream's `plans/aarch64-support.md`); live snapshot/rollback; upstream contribution attempts where additive.
+
+## 7. Risk register
+
+| # | Risk | Likelihood | Impact | Mitigation | Phase |
+| --- | --- | --- | --- | --- | --- |
+| R1 | Omarchy provisioning assumes a real install (LUKS/btrfs/bootloader/user) and resists chroot/live adaptation | High | High | Multiple provisioning options (pre-bake → boot-time → hybrid); skip boot-only steps; document deltas | 1 |
+| R2 | Perf/size: desktop in squeeze + offline mirror makes a very large ISO (deck ISO hit ~7.4 GB) | High | Medium | Build-time variant trims; measure early; drop/trim mirror for pure-live builds | 1–5 |
+| R3 | NVIDIA/GPU on live media (no "install-time" driver selection) | Medium | High | Ship nouveau-capable fallback; document; optionally add nvidia entries later; test matrix | 1, 5 |
+| R4 | Kernel choice: live boots `linux-t2` today; not ideal for all hardware | Medium | Medium | Evaluate stock `linux` as default live kernel with `linux-t2` as a menu option | 1, 5 |
+| R5 | Persistence is not natively supported by archiso | Medium | Medium | Custom initramfs hook/systemd unit; label-based discovery; validate early; keep ephemeral default | 3 |
+| R6 | Upstream drift makes rebases painful | Medium | Medium | Small diff, new-file-first policy, "files we modify" list, stock-build smoke after every rebase | continuous |
+| R7 | Trademark/branding complaints | Low | High | Strict unofficial labelling, no upstream logos in metadata, attribution, review `docs/branding-legal.md` before release | 5 |
+| R8 | Build host disk (28 GB free now) | Certain | High | Free space + document ≥ 50 GB requirement; CI as fallback | 0 |
+| R9 | Secure Boot: upstream requires it off for install; live is unsigned too | High | Low | Document requirement; same expectation as upstream, no worse | 5 |
+
+## 8. Open questions
+
+| Question | Resolve in |
+| --- | --- |
+| Public name + repo slug (working title: Omarchy Live) | Phase 5 (before first release) |
+| Live kernel default: `linux-t2` vs stock `linux` | Phase 1/5 |
+| Pre-bake vs boot-time provisioning (or hybrid) | Phase 1 spike |
+| Exact `--live`/`--persistence` flag surface | Phase 2 |
+| Live user policy: passwordless sudo scope, password, SSH defaults | Phase 1/2 |
+| Does "install from live" keep the session alive after install? UX for reboot | Phase 2 |
+| What exactly Ventoy can persist for an Arch-based ISO | Phase 3 |
+| Signing policy for our releases (upstream uses 1Password vault) | Phase 4 |
+| ISO size budget / what to trim | Phase 3 |
+
+## 9. Milestones
+
+| Milestone | Definition | Phase |
+| --- | --- | --- |
+| M0 | Docs scaffolding complete (this repo) | ✅ |
+| M1 | Stock ISO builds + boots locally | 0 |
+| M2 | Live desktop boots in QEMU | 1 |
+| M3 | Three boot paths on one ISO | 2 |
+| M4 | Persistence (partition + Ventoy) validated | 3 |
+| M5 | CI builds a live ISO artifact | 4 |
+| M6 | First public test ISO (unofficial release post) | 5 |
+
+## 10. Immediate next actions
+
+1. Free ≥ 50 GB on the build host (currently **28 GB** free — Phase 0 blocker; see risk R8).
+2. ~~`git init` this repo and commit the docs.~~ ✅ done (initial commit `docs: project plan, README, AGENTS.md and design docs`).
+3. Phase 0: clone `omacom/omarchy-iso` (quattro) as the fork base, wire `upstream`, build the stock ISO, boot it in QEMU.
+4. Phase 1 spike kickoff: live-root package list + desktop session experiment.

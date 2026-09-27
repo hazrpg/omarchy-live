@@ -1,3 +1,4 @@
+# Build outputs and VM artifacts (upstream)
 release/**
 vm-saves/**
 
@@ -7,3 +8,29 @@ __pycache__/
 
 # Acceptance test harness artifacts
 test-runs/**
+
+# Omarchy Live additions
+# Build outputs (when build dir redirection is in use these may appear in-tree)
+out/
+work/
+
+# Disk images & sidecars
+*.iso
+*.iso.sha256
+*.iso.sig
+*.img
+*.dat
+
+# Autoinstall/cidata fixtures — may contain plaintext secrets (see AGENTS.md)
+cidata/
+cidata.iso
+user_configuration.json
+user_credentials.json
+*_credentials.json
+
+# Local caches
+.cache/
+
+# Editor/OS noise
+.DS_Store
+*.swp
