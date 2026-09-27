@@ -108,9 +108,26 @@ Measured, not estimated (2026-09-27, dev host: Ubuntu, 16 cores, KVM):
 | Build | Wall time | Work dir (after) | Cache size | ISO size | Notes |
 | --- | --- | --- | --- | --- | --- |
 | stock (`quattro`, stable channel) | **8m25s** (01:32:29 → 01:40:54) | 13 GB | 4.4 GB | **6.21 GB** (5.8 GiB) | Second attempt — the first died on the `apple-bcm-firmware` rename before downloading the mirror, so some cache warmth. The blocker filesystem stayed at ~27 GB free: redirects kept all heavy bytes on the external SSD. SquashFS: 5.6 GB compressed (83.5% of 6.9 GB uncompressed); live root carries `linux-t2`. |
+| live (`--live`, full provisioning + Limine fix) | **13m34s** (02:22:37 → 02:36:11) | ~14 GB | 4.4 GB | **8.0 GB** (7.98 GiB) | Desktop package set + `omarchy` runtime baked into the live root. SquashFS 7.9 GB compressed (58.2% of 13.8 GB uncompressed). Boots to the desktop in QEMU in under 45 s — see below. |
 
 Boot smoke (same day): UEFI QEMU (q35, KVM, 4 GB RAM, std VGA) → Omarchy greeter in **under 45 s**; Return → configurator wizard.
 Evidence: [`docs/images/phase0/`](images/phase0/) — `stock-greeter.png`, `stock-configurator.png`.
+
+## Live desktop verified (Phase 1 spike, 2026-09-27)
+
+`omarchy-2026.09.27-x86_64-quattro-live.iso` boots UEFI → SDDM autologin (`live`) → Hyprland with the Omarchy shell: bar and workspaces, Quattro wallpaper, first-run notices, working keybinds and menu.
+
+Evidence in [`docs/images/phase1/`](images/phase1/):
+
+| Screenshot | Shows |
+| --- | --- |
+| `live-desktop.png` | Omarchy desktop, bar, first-run notices |
+| `live-terminal.png` | `Super+Return` opens foot |
+| `live-omarchy-menu.png` | `Super+Space` opens the Omarchy Menu |
+
+QEMU recipe used: UEFI OVMF, `-machine q35,accel=kvm -m 8192`, **`-vga std`**, QMP screendumps; desktop present by the 45 s capture. Interactive equivalent: same flags with `-display gtk`.
+
+**QEMU-only quirk (not a product bug):** `-device virtio-vga` and `-device virtio-vga-gl -display gtk,gl=on` both render black on this host; `-vga std` renders correctly. Guest userspace is healthy either way (tty2 shows a normal getty login). Use `-vga std` for VM testing; revisit in Phase 5.
 
 ## Boot matrix (per release candidate)
 

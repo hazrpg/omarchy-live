@@ -10,7 +10,7 @@ This repo is a **fork of `omacom/omarchy-iso`** (branch `quattro`): `main` conta
 
 Phase 0 baseline is **verified** (2026-09-27): the stock ISO builds (6.21 GB, 8m25s with external build dirs) and boots in QEMU to the greeter and configurator; the unit suite runs green via the documented Arch-container runner (`docs/testing.md`).
 
-Phase 1 (live desktop) is **in progress**: the live root builds with the full desktop package set and real Omarchy provisioning; the desktop session has not yet been shown on screen — see `TODO.md` for the live checklist, and tick items only when validated.
+Phase 1 (live desktop) is **proven as of 2026-09-27**: the live ISO boots in QEMU to the Omarchy desktop (SDDM autologin → Hyprland; Super+Return terminal; Super+Space Omarchy Menu). Evidence in `docs/images/phase1/`; remaining Phase 1 work is the close-out decisions (`TODO.md` Step 4), then Phase 2 (boot menu). See `TODO.md` and tick items only when validated.
 
 - Release channel: builds use `OMARCHY_MIRROR=stable` = the published Omarchy release (4.0.4 as of 2026-09-27); builder code tracks `upstream/quattro` tip. Rationale in `docs/upstream-research.md` → "Release vs nightly".
 - Build artifacts on this dev host land in `$HOME/omarchy-build/out/`; heavy dirs live alongside (`cache/`, `work/`). Logs for the current run: `/tmp/opencode/omarchy-build-*.log`.

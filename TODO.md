@@ -24,11 +24,13 @@ when **validated** (built/booted/measured), not when merely coded.
 - [x] Diagnosed: runtime deps pulled Limine; its `mkinitcpio` wrapper + pacman hook gutted `/boot`
 - [x] Fix validated in an arch-chroot against the failed build tree (`initramfs-linux-t2.img` builds)
 
-### Step 3 — prove the desktop
+### Step 3 — prove the desktop (done 2026-09-27)
 
-- [ ] Live ISO #3 build with the Limine fix (running as of `b66cd46`; log `/tmp/opencode/omarchy-build-live-3.log`)
-- [ ] Boot in QEMU (virtio-gpu) → SDDM autologin → Hyprland desktop on screen
-- [ ] Screenshot evidence + measurements recorded in `docs/testing.md`
+- [x] Live ISO #3 built with the Limine fix — 13m34s, 8.0 GB (`omarchy-2026.09.27-x86_64-quattro-live.iso`)
+- [x] Boots in QEMU (UEFI, `-vga std`) → SDDM autologin → Hyprland desktop in under 45 s
+- [x] Evidence + measurements recorded in `docs/testing.md` and `docs/images/phase1/`
+- [x] Hyprland keybinds verified live: Super+Return (foot terminal), Super+Space (Omarchy Menu)
+- [x] Diagnosed: QEMU `virtio-vga`/`virtio-vga-gl` render black; `-vga std` works (guest userspace healthy either way)
 
 ### Step 4 — close out the spike
 
@@ -49,6 +51,8 @@ when **validated** (built/booted/measured), not when merely coded.
 
 ## Known issues / debts
 
+- [ ] QEMU-only: `virtio-vga`/`virtio-vga-gl` render black (use `-vga std`); revisit Phase 5
+- [ ] ISO >8 GB crosses the isohybrid 1024-cylinder limit — xorriso warns BIOS/MBR boot may fail on old firmware; UEFI unaffected
 - [ ] Limine/snapper packages remain installed in the live root (hooks neutralized by live provisioning)
 - [ ] Cosmetic build noise: stock-kernel `mkinitcpio.d/linux.preset` error (upstream quirk; live removes it)
 - [ ] `install: invalid group 'cups'` during omarchy-settings install (upstream ordering quirk)

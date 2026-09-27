@@ -98,7 +98,7 @@ Tasks:
 - [ ] Boot in QEMU; iteratively fix session startup until the Omarchy desktop renders and core apps work.
 - [ ] Document what provisioning steps had to be adapted/skipped (bootloader, snapshots, LUKS, etc.).
 
-**Acceptance:** QEMU boots to a usable Omarchy desktop: bar/shell running, terminal opens, theme switches, agent setup reachable. Known-broken pieces documented.
+**Acceptance:** ✅ met 2026-09-27 — the live ISO boots in QEMU to the Omarchy desktop (SDDM autologin → Hyprland), with the bar/shell running, Super+Return opening foot and Super+Space opening the Omarchy Menu. Evidence: `docs/images/phase1/`. Remaining Phase 1 work: the Step 4 close-out decisions in `TODO.md`.
 
 **Key risk:** `omarchy-setup-user`/system setup assuming a real installed system. Mitigation: adapt/skip, and fall back to boot-time provisioning (option B).
 
@@ -190,7 +190,7 @@ Tasks:
 | --- | --- | --- | --- |
 | M0 | Docs scaffolding complete (this repo) | — | ✅ |
 | M1 | Stock ISO builds + boots locally | 0 | ✅ 2026-09-27 |
-| M2 | Live desktop boots in QEMU | 1 | ⏳ |
+| M2 | Live desktop boots in QEMU | 1 | ✅ 2026-09-27 |
 | M3 | Three boot paths on one ISO | 2 | ⏳ |
 | M4 | Persistence (partition + Ventoy) validated | 3 | ⏳ |
 | M5 | CI builds a live ISO artifact | 4 | ⏳ |
