@@ -66,7 +66,7 @@ when **validated** (built/booted/measured), not when merely coded.
 ## Next up (from PLAN.md)
 
 - [x] Phase 2 leftovers: install-target guard confirmed present; post-install reboot choice validated (see Phase 2)
-- [x] First-login welcome card (`omarchy-live-welcome` + XDG autostart): implemented and **validated in QEMU 2026-09-27** — `test/live.d/welcome_card.py` PASS (evidence `docs/images/live-session/welcome-card.png`)
+- [x] First-login welcome card (`omarchy-live-welcome` + XDG autostart), styled like the installer greeter (green OMARCHY logo + DHH tagline) with the logo animated by `ttfx`: implemented and **validated in QEMU 2026-09-27** — `test/live.d/welcome_card.py` PASS (evidence `docs/images/live-session/welcome-card.png`). Effect selectable without a rebuild via `start.sh` → QEMU `fw_cfg` (confirmed in-guest), `OMARCHY_LIVE_WELCOME_EFFECT`, or `e` to cycle live.
 - [ ] Phase 3 leftovers: Ventoy mode, exFAT file-based discovery, real-hardware persistence
 - [ ] Phase 4: CI workflow implemented (`build-iso.yml`); needs a first CI run + offline-mirror cache strategy
 - [ ] Phase 5: hardware matrix, stock-vs-T2 kernel decision, size/branding pass, user docs

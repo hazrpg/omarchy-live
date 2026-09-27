@@ -139,6 +139,11 @@ class VM:
         for i, disk in enumerate(self.disks):
             qemu += ["-drive", f"file={disk},format=raw,if=none,id=disk{i}",
                      "-device", f"virtio-blk-pci,drive=disk{i}"]
+        # Optional welcome-card logo effect, surfaced to the live session via
+        # QEMU fw_cfg (the same mechanism start.sh uses).
+        effect = os.environ.get("OMARCHY_LIVE_WELCOME_EFFECT")
+        if effect:
+            qemu += ["-fw_cfg", f"name=opt/omarchy/welcome_effect,string={effect}"]
         qemu += ["-vga", "std", "-usb", "-device", "usb-tablet",
                  "-netdev", "user,id=net0", "-device", "virtio-net-pci,netdev=net0",
                  "-qmp", f"unix:{self.sock},server,nowait",
