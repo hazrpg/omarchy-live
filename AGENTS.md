@@ -84,7 +84,7 @@ Environment notes:
 
 1. Add upstream: `git remote add upstream https://github.com/omacom/omarchy-iso.git`
 2. Track branch `quattro` (upstream's active branch).
-3. Keep our work on a branch (e.g. `live/main`) and rebase onto `upstream/quattro` regularly; resolve conflicts per the "files we modify" map.
+3. Keep our work on the `live/quattro` branch and rebase onto `upstream/quattro` regularly; resolve conflicts per the "files we modify" map. (`main` mirrors `upstream/quattro` and carries no project commits.)
 4. After every rebase: build a **stock** ISO (`./bin/omarchy-iso-make`) and smoke-boot it. That is the cheapest insurance against silent divergence.
 
 ## Definition of done
