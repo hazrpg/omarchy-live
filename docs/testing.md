@@ -75,6 +75,8 @@ Planned fast path for live-mode work once Phase 1 exists:
 
 Budget expectations to confirm in Phase 0: build wall time, cache effectiveness (`--no-cache` comparison), ISO size, QEMU boot time (ephemeral vs persistent).
 
+`./start.sh` is a menu-driven wrapper for the same loop — boot an ISO in a QEMU window, run a `test/live.d/` script, or tweak display backend / RAM / welcome-card effect / out dir. It loads `.env` and discovers ISOs and tests from disk at runtime (nothing is hard-coded).
+
 ## Build directory redirection
 
 Upstream's build keeps heavy artifacts in two places that are easy to fill up: the mkarchiso **work directory inside the Docker container layer** (on the Docker filesystem) and the package cache in `~/.cache/omarchy`. This fork adds three environment variables (defaults preserve upstream behaviour):
