@@ -33,6 +33,36 @@ import time
 # test/live.d/lib_qemu.py -> repo root is two directories up.
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
+
+def _load_env_file():
+    """Load optional per-machine overrides from <repo>/.env (see .env.example).
+
+    Existing environment variables win, so an explicit export on the command
+    line still overrides the file. Supports `KEY=value` / `export KEY=value`,
+    `#` comments, blank lines, and single/double quotes.
+    """
+    try:
+        with open(os.path.join(REPO, ".env"), encoding="utf-8") as fh:
+            lines = fh.readlines()
+    except OSError:
+        return
+    for raw in lines:
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[len("export "):].lstrip()
+        if "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
+_load_env_file()
+
 DEFAULT_OCR = (
     "magick ppm:- -channel B -separate -negate -resize 200% png:- "
     "| tesseract stdin - --psm 11 2>/dev/null"

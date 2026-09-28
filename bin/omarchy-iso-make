@@ -2,6 +2,11 @@
 
 set -e
 
+# Optional per-machine overrides (build dirs, QEMU knobs) — see .env.example.
+_omarchy_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=/dev/null
+[[ -f "$_omarchy_root/.env" ]] && . "$_omarchy_root/.env"
+
 NO_CACHE=""
 KEEP_PKG_CACHE=""
 LOCAL_OMARCHY_PATH=""

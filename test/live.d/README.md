@@ -59,6 +59,10 @@ grayscale conversion washes out; `--psm 6` also misses the field labels.)
 | `OMARCHY_LIVE_OVMF_CODE` / `_VARS` | auto-detected | OVMF firmware paths |
 | `OMARCHY_ISO_OUT_DIR` | `<repo>/release` | Where to find ISOs |
 
+Any of these can also be set in a git-ignored `.env` at the repo root (copy
+`.env.example`); `lib_qemu.py` loads it automatically, and an explicit
+environment variable still takes precedence over the file.
+
 ## Notes
 
 - VMs are **daemonized** (`-daemonize`) — a non-daemonized graphical QEMU exits

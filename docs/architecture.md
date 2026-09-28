@@ -36,7 +36,7 @@ host:  release/omarchy-YYYY.MM.DD-x86_64-<ref>.iso (+ sidecars when released)
 
 Notable build facts (from `builder/build-iso.sh`, `configs/profiledef.sh`):
 
-> Fork addition: `bin/omarchy-iso-make` accepts `OMARCHY_ISO_OUT_DIR`, `OMARCHY_ISO_CACHE_DIR` and `OMARCHY_ISO_WORK_DIR` to redirect the heavy directories (defaults unchanged, see [testing.md](testing.md#build-directory-redirection)).
+> Fork addition: `bin/omarchy-iso-make` accepts `OMARCHY_ISO_OUT_DIR`, `OMARCHY_ISO_CACHE_DIR` and `OMARCHY_ISO_WORK_DIR` to redirect the heavy directories (defaults unchanged), set per machine in a git-ignored `.env` copied from `.env.example` and loaded automatically (see [testing.md](testing.md#build-directory-redirection)).
 
 - **Live root packages** are distinct from the **offline mirror**: only a small set is installed *into* the live root; the mirror carries everything the installed system may need.
 - `profiledef.sh`: `iso_name=omarchy`, `airootfs_image_type=squashfs` with **zstd level 19**, and the offline mirror stored **uncompressed inside the squashfs** (`-action uncompressed@subpathname(...)`) to speed up install-time decompression.
@@ -132,7 +132,7 @@ Keep this table current — it is the diff contract with upstream.
 | Upstream file / dir | Our change | Nature |
 | --- | --- | --- |
 | `builder/build-iso.sh` | Live variant: desktop packages into the live root, `/configs-live` overlay, always-on build provenance | Surgical additions behind `OMARCHY_ISO_LIVE` |
-| `bin/omarchy-iso-make` | `--live` and `--persistence=none|partition|ventoy` flags; external build-dir redirect env vars | Additive |
+| `bin/omarchy-iso-make` | `--live` and `--persistence=none|partition|ventoy` flags; external build-dir redirect env vars + optional `.env` auto-load | Additive |
 | `configs/profiledef.sh` | Live ISO name/label/publisher; conditional `file_permissions` entries for the live launcher and welcome card | Conditional |
 | `configs/airootfs/root/.automated_script.sh` | Mode gate (`omarchy.mode`), live-desktop default, `OMARCHY_LIVE_INSTALL` override for the in-session launcher; installer body is upstream verbatim | Wrap, don't rewrite |
 | `configs/airootfs/usr/local/bin/omarchy-install-dashboard` | `reboot_prompt`: a live-gated branch (only when `OMARCHY_LIVE_INSTALL=1`) offering "Keep exploring" / "Reboot now"; tty1 installer keeps the upstream prompt | Surgical, gated |

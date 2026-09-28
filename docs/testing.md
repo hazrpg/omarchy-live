@@ -85,13 +85,15 @@ Upstream's build keeps heavy artifacts in two places that are easy to fill up: t
 | `OMARCHY_ISO_CACHE_DIR` | `$HOME/.cache/omarchy` | Package / offline-mirror cache root |
 | `OMARCHY_ISO_WORK_DIR` | unset (container layer) | mkarchiso work directory |
 
-Dev-host setup (external SSD, LUKS-backed ext4 — must stay mounted for the whole build):
+Per-machine setup: copy `.env.example` to `.env` (git-ignored) and edit — the build, the live-boot helper, `start.sh` and the live tests load `.env` from the repo root automatically. Point the three variables at a filesystem with ~40 GB free:
 
 ```bash
-export OMARCHY_ISO_CACHE_DIR=$HOME/omarchy-build/cache
-export OMARCHY_ISO_WORK_DIR=$HOME/omarchy-build/work
-export OMARCHY_ISO_OUT_DIR=$HOME/omarchy-build/out
+export OMARCHY_ISO_CACHE_DIR="$HOME/omarchy-build/cache"
+export OMARCHY_ISO_WORK_DIR="$HOME/omarchy-build/work"
+export OMARCHY_ISO_OUT_DIR="$HOME/omarchy-build/out"
 ```
+
+(The project's own dev host keeps these on an external SSD — LUKS-backed ext4 that must stay mounted for the whole build — but any roomy filesystem works. You can also just export the variables in your shell; `.env` only saves you from typing them.)
 
 Notes:
 
@@ -166,7 +168,7 @@ The upstream acceptance harness (`bin/omarchy-iso-test`) drives the real wizard 
 
 ```bash
 docker run -d --name omarchy-iso-test --device /dev/kvm \
-  -v "$PWD:/repo" -v $HOME/omarchy-build/out:/iso:ro \
+  -v "$PWD:/repo" -v "${OMARCHY_ISO_OUT_DIR:-$PWD/release}:/iso:ro" \
   archlinux:latest sleep infinity
 docker exec omarchy-iso-test bash -c 'pacman -Sy --noconfirm --needed \
   qemu-full edk2-ovmf socat imagemagick tesseract tesseract-data-eng openssh python'
@@ -271,6 +273,23 @@ Record results in a table like this as machines are tested (keep it honest — o
 
 - `.github/workflows/build-iso.yml` mirrors upstream's `nightly-build.yml` pattern: privileged nested Docker on an Ubuntu runner, artifact upload.
 - CI proves *buildability*, not hardware compatibility. Keep unit tests + a build + (if feasible) a headless boot smoke in CI; keep QEMU desktop checks local.
+
+## Repository hygiene
+
+- **Keep device-specific paths out of the tree.** Build directories belong in a git-ignored `.env` (see [Build directory redirection](#build-directory-redirection)); docs use `$HOME/omarchy-build` placeholders so a fresh clone runs with the upstream defaults and never sees another machine's paths.
+- **History scrub (2026-09-28).** An earlier revision committed an absolute host build path (a `/media/…` directory) in `AGENTS.md` and this file. It was rewritten out of history with `git filter-repo`, mapping the old path prefix to `$HOME/omarchy-build`:
+
+  ```bash
+  pacman -S git-filter-repo            # one-off host dependency; not needed to build
+  git filter-repo --force --replace-text \
+    <(printf '%s==>$HOME/omarchy-build\n' "$OLD_BUILD_PREFIX")
+  # filter-repo drops remotes; re-add and force-push the fork branch:
+  git remote add origin   <origin-url>
+  git remote add upstream https://github.com/omacom/omarchy-iso.git
+  git push --force-with-lease origin live/quattro
+  ```
+
+  Only fork commits that carried the string changed hash; upstream commits are byte-identical, so `main` still tracks `upstream/quattro` and future rebases keep working.
 
 ## What we deliberately don't test
 

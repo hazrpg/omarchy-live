@@ -17,7 +17,7 @@ Phase 2 (boot modes & menu) is **validated in QEMU (2026-09-27)**: the live-only
 Phase 3 partition persistence is **validated in QEMU (2026-09-27)**: `--persistence=partition` builds add a persistent GRUB/syslinux entry, and the `omarchy-persist` initramfs hook resolves `LABEL=OMARCHY-PERSIST` so archiso's overlay lands on that ext4 device — a marker file survives reboot, while the plain entry stays RAM-backed (tmpfs) and never sees it. Evidence in `docs/images/phase3/`; mechanism in `docs/persistence.md`. Ventoy mode is still design-only.
 
 - Release channel: builds use `OMARCHY_MIRROR=stable` = the published Omarchy release (4.0.4 as of 2026-09-27); builder code tracks `upstream/quattro` tip. Rationale in `docs/upstream-research.md` → "Release vs nightly".
-- Build artifacts on this dev host land in `$HOME/omarchy-build/out/`; heavy dirs live alongside (`cache/`, `work/`). Logs for the current run: `/tmp/opencode/omarchy-build-*.log`.
+- Build artifacts: the heavy directories (`cache/`, `work/`, `out/`) can be redirected off the Docker filesystem by copying `.env.example` to `.env` (git-ignored) and setting `OMARCHY_ISO_{CACHE,WORK,OUT}_DIR`; `bin/omarchy-iso-make`, `bin/omarchy-live-boot`, `start.sh` and the live tests load `.env` automatically. On this dev host they live on an external SSD. Logs for the current run: `/tmp/opencode/omarchy-build-*.log`.
 - Planning documents: `PLAN.md`, `TODO.md`, `docs/*.md` — keep them truthful and up to date as work lands. `TODO.md` is the working checklist; tick items only when validated.
 - Upstream sync workflow: see below.
 
@@ -65,7 +65,7 @@ Live-build additions (this fork):
 Environment notes:
 
 - The build needs **Docker** (privileged container) and disk: ~25–30 GB for a stock build, 40 GB recommended once the live variant lands.
-- Heavy build dirs can be redirected off the Docker filesystem: `OMARCHY_ISO_CACHE_DIR`, `OMARCHY_ISO_WORK_DIR`, `OMARCHY_ISO_OUT_DIR` (patched into `bin/omarchy-iso-make`; defaults preserve upstream behaviour). This dev host uses an external SSD — see [docs/testing.md](docs/testing.md#build-directory-redirection).
+- Heavy build dirs can be redirected off the Docker filesystem: `OMARCHY_ISO_CACHE_DIR`, `OMARCHY_ISO_WORK_DIR`, `OMARCHY_ISO_OUT_DIR` (patched into `bin/omarchy-iso-make`; defaults preserve upstream behaviour). Set them in a git-ignored `.env` copied from `.env.example` — the scripts load it automatically. This dev host uses an external SSD — see [docs/testing.md](docs/testing.md#build-directory-redirection).
 - The external filesystem must stay mounted for the whole build; work-dir leftovers are root-owned by design and cleaned in-container at the next build.
 - Don't run privileged Docker builds concurrently with other disk-hungry work; builds are I/O heavy.
 - On hosts without a pacman package cache (e.g. Ubuntu), pass `--keep-pkg-cache` so the script skips its interactive `sudo rm -rf /var/cache/pacman/pkg/*`.

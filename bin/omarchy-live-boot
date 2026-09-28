@@ -24,6 +24,11 @@
 # omarchy-live-<tag>.log (firmware/GRUB only; no console=ttyS0 on the cmdline).
 set -euo pipefail
 
+# Optional per-machine overrides (e.g. MEM, OVMF paths) — see .env.example.
+_omarchy_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+# shellcheck source=/dev/null
+[[ -f "$_omarchy_root/.env" ]] && . "$_omarchy_root/.env"
+
 iso=${1:-}
 tag=${2:-}
 chord=${3:-}
