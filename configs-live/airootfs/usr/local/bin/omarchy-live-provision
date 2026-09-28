@@ -98,4 +98,40 @@ chmod 0755 /usr/local/lib/omarchy-live/build-stub/omarchy-mise-install
 #    in its chroot.
 su - live -c 'PATH=/usr/local/lib/omarchy-live/build-stub:$PATH omarchy-provision-user --force --first-install'
 
+# 7) Surface "Welcome to Omarchy Live" in the Super menu (as a user extension),
+#    so the card can be reopened without a terminal. Live-only: an installed
+#    system gets vanilla packages and never sees this. The card's option 4 drops
+#    ~/.local/state/omarchy/live-welcome-removed, which the item's `when` checks
+#    to hide it (and which survives on a --persistence build's overlay).
+add_welcome_menu_item() {
+  local file="$1"
+  install -d -m 0755 "$(dirname "$file")"
+  cat >"$file" <<'EOF'
+{
+  // Added by Omarchy Live: reopen the animated welcome / greeter.
+  "learn.welcome": {"icon":"\uf135","label":"Welcome Menu","when":"! test -f ~/.local/state/omarchy/live-welcome-removed","action":"omarchy-live-welcome --launch --force"}
+}
+EOF
+}
+add_welcome_menu_item /home/live/.config/omarchy/extensions/omarchy-menu.jsonc
+chown -R live:live /home/live/.config/omarchy/extensions
+add_welcome_menu_item /etc/skel/.config/omarchy/extensions/omarchy-menu.jsonc
+
+# 8) The welcome card runs as an XDG-autostart systemd unit. On stop, systemd
+#    kills the unit's whole cgroup by default, which took the installer the card
+#    had just launched with it ("press 1 does nothing on first boot, works from
+#    the menu"). A drop-in that kills only the card's own process on stop keeps
+#    the launched installer alive. Belt-and-braces with the card's own detach.
+add_welcome_killmode() {
+  local dir="$1"
+  install -d -m 0755 "$dir"
+  cat >"$dir/override.conf" <<'EOF'
+[Service]
+KillMode=process
+EOF
+}
+add_welcome_killmode /home/live/.config/systemd/user/app-omarchy-live-welcome@autostart.service.d
+chown -R live:live /home/live/.config/systemd/user 2>/dev/null || true
+add_welcome_killmode /etc/skel/.config/systemd/user/app-omarchy-live-welcome@autostart.service.d
+
 true

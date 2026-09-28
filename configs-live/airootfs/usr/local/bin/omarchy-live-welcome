@@ -5,31 +5,33 @@
 # Two facts a fresh live session never tells you: this is a live medium, and
 # nothing you do here is saved. It also gives the live desktop some Omarchy
 # personality — the installer greeter's frame (green OMARCHY logo, DHH tagline)
-# with the logo animated by ttfx.
+# with a small LIVE subtitle, all animated together by ttfx.
 #
 # Launched from /etc/xdg/autostart/omarchy-live-welcome.desktop (shipped via
 # configs-live), in a compact centred floating foot window.
 #
 # The effect is chosen per boot: a random one by default, or a fixed one via
-#   * OMARCHY_LIVE_WELCOME_EFFECT, or
-#   * `start.sh`, which passes it through QEMU fw_cfg
-#     (opt/omarchy/welcome_effect).
-# Pressing `e` cycles to the next effect. Some effects (beams, unstable, ...)
-# momentarily paint over the whole card; the menu is redrawn after each effect
-# settles, and after a one-shot effect a new random one starts, so the logo
+# OMARCHY_LIVE_WELCOME_EFFECT, or `start.sh` (through QEMU fw_cfg). Pressing `e`
+# cycles it. Some effects paint over the whole card; the menu is redrawn after
+# each effect settles, and after a one-shot a new random one starts, so the logo
 # keeps moving like the Omarchy screensaver.
 #
-# "First" is once per stateful medium: the live root is ephemeral, so the
-# omarchy-done marker resets every boot. On a --persistence=partition build the
-# marker lands on the persistent overlay, so it shows only once.
+# "First" is once per stateful medium; the omarchy-done marker resets every boot
+# on ephemeral media and persists on a --persistence=partition build.
 #
 # Usage:
-#   omarchy-live-welcome --launch   autostart entry point
-#   omarchy-live-welcome [--force]  the card itself (--force ignores the marker)
+#   omarchy-live-welcome --launch [--force]   autostart entry point
+#   omarchy-live-welcome [--force]            the card itself
 set -uo pipefail
 
 export OMARCHY_PATH=${OMARCHY_PATH:-/usr/share/omarchy}
 export PATH="$OMARCHY_PATH/bin:/usr/local/bin:$PATH"
+
+# A UTF-8 locale so ${#s}/awk length count characters (the block glyphs are
+# multibyte); fall back gracefully if it is missing.
+for cand in "${LC_ALL:-}" C.UTF-8 en_US.UTF-8; do
+  [[ -n $cand ]] && LC_ALL=$cand && export LC_ALL && break
+done
 
 if [[ ${1:-} == --launch ]]; then
   for _ in $(seq 1 100); do
@@ -47,10 +49,11 @@ if [[ ${1:-} == --launch ]]; then
                "title:^(Omarchy Live Welcome)$"; do
     hyprctl keyword "$rule_keyword" "float,$match" >/dev/null 2>&1 || true
     hyprctl keyword "$rule_keyword" "center,$match" >/dev/null 2>&1 || true
-    hyprctl keyword "$rule_keyword" "size 820 540,$match" >/dev/null 2>&1 || true
+    hyprctl keyword "$rule_keyword" "size 820 600,$match" >/dev/null 2>&1 || true
   done
 
-  exec foot --app-id=omarchy-live-welcome --title="Omarchy Live Welcome" -e "$0"
+  # Forward extra args (e.g. --force, for "reopen from the menu") to the card.
+  exec foot --app-id=omarchy-live-welcome --title="Omarchy Live Welcome" -e "$0" "${@:2}"
 fi
 
 force=0
@@ -65,8 +68,35 @@ if [[ ! -r $LOGO_PATH ]]; then
   echo "Omarchy Live: $LOGO_PATH missing" >&2
   exit 0
 fi
-logo_w=$(awk '{ if (length > m) m = length } END { print m + 0 }' "$LOGO_PATH")
-logo_h=$(grep -c '' "$LOGO_PATH")
+
+# Right-aligned small "LIVE" subtitle drawn under the OMARCHY wordmark. Kept
+# here (not shipped by the runtime) so it renders identically without figlet
+# and stays part of the single animated canvas.
+live_subtitle=$(mktemp)
+# Spaces are written as '.' and translated, so no source line has trailing
+# whitespace (which editors/git can strip, breaking the right-aligned subtitle).
+tr '.' ' ' >"$live_subtitle" <<'EOF'
+█.....█████.█...█.█████
+█.......█...█...█.█....
+█.......█....█.█..████.
+█████.█████...█...█████
+EOF
+
+# Compose OMARCHY + a blank line + the right-aligned LIVE subtitle.
+combined_logo=$(mktemp)
+awk '
+  FILENAME==ARGV[1] { logo[++n]=$0; if (length($0)>w) w=length($0); next }
+  { live[++m]=$0; if (length($0)>lw) lw=length($0) }
+  END {
+    for (i=1;i<=n;i++) print logo[i]
+    print ""
+    for (i=1;i<=m;i++) { p=w-length(live[i]); if (p<0) p=0; printf "%*s%s\n", p, "", live[i] }
+  }
+' "$LOGO_PATH" "$live_subtitle" >"$combined_logo"
+rm -f "$live_subtitle"
+
+logo_w=$(awk '{ if (length > m) m = length } END { print m + 0 }' "$combined_logo")
+logo_h=$(grep -c '' "$combined_logo")
 
 # Wait for the terminal to reach (at least) the logo width; it reports a stale
 # size for a moment after start (same guard the installer uses).
@@ -92,10 +122,14 @@ if [[ -z $effect ]]; then
   fw=/sys/firmware/qemu_fw_cfg/by_name/opt/omarchy/welcome_effect/raw
   [[ -r $fw ]] && effect=$(tr -d '\n' <"$fw")
 fi
-
+anim_enabled=1
 effect_idx=-1
-for i in "${!effects[@]}"; do [[ ${effects[$i]} == "$effect" ]] && effect_idx=$i; done
-(( effect_idx >= 0 )) || effect_idx=$((RANDOM % ${#effects[@]}))
+if [[ $effect == none ]]; then
+  anim_enabled=0
+else
+  for i in "${!effects[@]}"; do [[ ${effects[$i]} == "$effect" ]] && effect_idx=$i; done
+  (( effect_idx >= 0 )) || effect_idx=$((RANDOM % ${#effects[@]}))
+fi
 
 # Vertical layout: logo, blank, tagline, notice, blank, 3 menu rows, blank, hint.
 content_h=$((logo_h + 9))
@@ -121,15 +155,17 @@ cleanup() { stop_anim; stty sane </dev/tty 2>/dev/null || true; }
 
 draw_logo() {
   at "$logo_row" 1
-  gum style --foreground 2 --padding "0 0 0 $pad_left" "$(<"$LOGO_PATH")"
+  gum style --foreground 2 --padding "0 0 0 $pad_left" "$(<"$combined_logo")"
 }
 
 menu_line() { at "$3" 1; printf '%*s  \033[32m%s\033[0m  %s' "$pad_left" '' "$1" "$2"; }
 
 draw_hint() {
+  local name=none
+  (( anim_enabled )) && name="${effects[$effect_idx]}"
   at "$hint_row" 1
   printf '\033[2m'
-  center "1, 2 or 3 to choose   -   e: effect [${effects[$effect_idx]}]   -   q: close"
+  center "1, 2, 3 or 4 to choose   -   e: effect [$name]   -   q: close"
   printf '\033[0m'
 }
 
@@ -137,10 +173,11 @@ draw_hint() {
 draw_texts() {
   at "$tagline_row" 1; center "Beautiful, Fun & Agentic Linux by DHH"; printf '\n'
   at "$notice_row" 1
-  printf '\033[2m'; center "Omarchy Live - unofficial, ephemeral; nothing is saved unless you install"; printf '\033[0m\n'
+  printf '\033[2m'; center "Omarchy Live by hazrpg - unofficial, ephemeral; nothing is saved unless you install"; printf '\033[0m\n'
   menu_line 1 "Install Omarchy to this computer" "$menu_row"
   menu_line 2 "Keep exploring (temporary session)" "$((menu_row + 1))"
   menu_line 3 "Show keyboard shortcuts" "$((menu_row + 2))"
+  menu_line 4 "Remove 'Welcome Menu' from the Super menu" "$((menu_row + 3))"
   draw_hint
 }
 
@@ -156,11 +193,12 @@ full_card() {
 # the rows below to us (the installer's technique).
 start_anim() {
   stop_anim
+  (( anim_enabled )) || return
   local e="${effects[$effect_idx]}"
   [[ $e == none ]] && return
   command -v ttfx >/dev/null 2>&1 || return
   printf '\033[%d;1H\0337' "$((logo_row + logo_h))"
-  local -a args=(-i "$LOGO_PATH" --anchor-text c --frame-rate 60 --reuse-canvas
+  local -a args=(-i "$combined_logo" --anchor-text c --frame-rate 60 --reuse-canvas
     --xterm-colors --canvas-width "$((cols > 2 ? cols - 2 : cols))")
   if [[ $e == colorshift ]]; then
     args+=(colorshift --gradient-stops 2 10 6 10 --gradient-frames 3
@@ -172,27 +210,60 @@ start_anim() {
   anim=$!
 }
 
+# Launch a command so it OUTLIVES this card. On first boot the card is an XDG
+# autostart systemd unit; when it exits, systemd stops that unit and kills its
+# whole cgroup, which otherwise takes the just-spawned installer with it (the
+# "press 1 does nothing on first boot, works from the menu" bug). Running the
+# command as its own transient user unit detaches it from this cgroup.
+detach() {
+  if command -v systemd-run >/dev/null 2>&1; then
+    systemd-run --user --collect --quiet \
+      --unit="omarchy-live-${RANDOM}-$$" -- "$@" >/dev/null 2>&1 && return 0
+  fi
+  setsid "$@" >/dev/null 2>&1 &
+}
+
+# Launch the installer in a terminal window (foot, the proven path).
 open_terminal() {
-  if command -v xdg-terminal-exec >/dev/null 2>&1; then
-    setsid xdg-terminal-exec "$@" >/dev/null 2>&1 &
+  if command -v foot >/dev/null 2>&1; then
+    detach foot -e "$@"
   else
-    setsid foot -e "$@" >/dev/null 2>&1 &
+    detach xdg-terminal-exec "$@"
   fi
 }
+
+# Best effort: make sure this window owns the keyboard (it is launched from
+# autostart and can otherwise come up unfocused).
+hyprctl dispatch focuswindow "class:^(omarchy-live-welcome)$" >/dev/null 2>&1 || true
 
 full_card
 start_anim
 
+removed_marker="$HOME/.local/state/omarchy/live-welcome-removed"
 settle=0   # epoch second after which a settled one-shot starts the next effect
 trap cleanup EXIT
 while true; do
+  # Keep the tty readable in raw mode (ttfx also fiddles with it), and read one
+  # key. A lone Escape closes; an escape *sequence* (arrow / numpad keys, whose
+  # first byte is Escape) is ignored so it can never close the card.
+  stty -echo -icanon min 1 time 0 </dev/tty 2>/dev/null || true
   key=''
   IFS= read -rsn1 -t 0.2 key </dev/tty || true
+  if [[ $key == $'\033' ]]; then
+    rest=''
+    IFS= read -rsn1 -t 0.05 rest </dev/tty || true
+    [[ -n $rest ]] && continue
+  fi
   case "$key" in
     1) cleanup; open_terminal omarchy-live-install; exit 0 ;;
     2 | q | Q | $'\033') exit 0 ;;
-    3) cleanup; setsid omarchy-menu-keybindings >/dev/null 2>&1 & exit 0 ;;
+    3) cleanup; detach omarchy-menu-keybindings; exit 0 ;;
+    4)
+      mkdir -p "$(dirname "$removed_marker")" && : >"$removed_marker"
+      exit 0
+      ;;
     e | E)
+      anim_enabled=1
       effect_idx=$(((effect_idx + 1) % ${#effects[@]}))
       full_card
       start_anim

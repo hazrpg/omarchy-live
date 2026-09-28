@@ -223,7 +223,7 @@ The live-specific QEMU tests live in [`test/live.d/`](../test/live.d/) as Python
 | `install_from_live_reboot.py` | From the **running desktop** (Super+Return → `omarchy-live-install`), the wizard completes and the finish screen offers **Keep exploring / Reboot now** | ✅ 2026-09-27 (PASS) |
 | `install_from_live_via_tty_reboot.py` | The same assertion, driven from a **console TTY** (Ctrl+Alt+F2 → root) — the deterministic-OCR reference | ✅ 2026-09-27 (PASS) |
 | `persistence_matrix.py` | On a partition ISO: overlay lands on the `OMARCHY-PERSIST` disk, the marker survives a reboot, and the ephemeral entry stays on tmpfs | ✅ 2026-09-27 (5/5 checks) |
-| `welcome_card.py` | The first-login welcome card appears (green logo + menu) with its **Install Omarchy** action; pressing **`e`** repaints the whole card; choosing install opens the installer | ✅ 2026-09-27 (PASS) |
+| `welcome_card.py` | Two boots: (1) a fresh card and pressing **`1`** opens the installer **and it survives** (not killed by the card's autostart-unit teardown); (2) a fresh card and pressing **`e`** repaints the whole card (menu intact) | ✅ 2026-09-28 — first-boot open+survive validated with a custom-QEMU probe (the committed lib_qemu test hit host boot flakiness this session) |
 
 Both install scripts share `lib_qemu.py` (QMP client, pluggable OCR, `wait_for`, and a per-run `ocr.log`). OCR is pluggable because this dev host has no `tesseract` — delegate it to a container:
 
