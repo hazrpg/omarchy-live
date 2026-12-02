@@ -325,10 +325,12 @@ BUILD_ROOT=$(realpath "${BASH_SOURCE[0]%/*}/..")
 #
 #   OMARCHY_ISO_OUT_DIR    finished ISO output              (default: <repo>/release)
 #   OMARCHY_ISO_CACHE_DIR  package / offline-mirror cache   (default: $HOME/.cache/omarchy)
-#   OMARCHY_ISO_WORK_DIR   mkarchiso work directory         (default: inside the container layer)
+#   OMARCHY_ISO_WORK_DIR   /var/cache inside the container  (default: container layer)
 #
-# The work directory persists between builds, so it is cleared at the start of
-# each run *inside the container* (its files are root-owned).
+# The directory persists between builds, so it is cleared at the start of each
+# run *inside the container* (its files are root-owned). Mounting the whole
+# /var/cache also keeps the offline mirror and the airootfs work off the Docker
+# filesystem, not just mkarchiso's work/ subdirectory.
 OMARCHY_ISO_OUT_DIR="${OMARCHY_ISO_OUT_DIR:-$BUILD_ROOT/release}"
 OMARCHY_ISO_CACHE_DIR="${OMARCHY_ISO_CACHE_DIR:-$HOME/.cache/omarchy}"
 BUILD_RELEASE_PATH=$(realpath -m "$OMARCHY_ISO_OUT_DIR")
@@ -349,7 +351,7 @@ if [[ -n ${OMARCHY_ISO_WORK_DIR:-} ]]; then
     exit 1
   fi
   touch "$work_dir/.omarchy-live-work-dir"
-  OMARCHY_ISO_WORK_DIR_MOUNT=(-v "$work_dir:/var/cache/work")
+  OMARCHY_ISO_WORK_DIR_MOUNT=(-v "$work_dir:/var/cache")
 fi
 
 # Cap build parallelism so a build does not take the whole machine. The default
@@ -448,10 +450,11 @@ if ! docker version &>/dev/null; then
 fi
 
 if (( ${#OMARCHY_ISO_WORK_DIR_MOUNT[@]} )); then
-  # Clear the persisted work directory as root inside the container before the
-  # build: mkarchiso wants it empty, and its leftovers are root-owned.
+  # Clear the persisted build cache as root inside the container before the
+  # build: mkarchiso wants it empty, and its leftovers are root-owned. The
+  # nested package caches are mount points and must survive.
   "${DOCKER[@]}" run "${CONTAINER_PLATFORM_ARGS[@]}" "${DOCKER_ARGS[@]}" "$CONTAINER_IMAGE" \
-    bash -c 'find /var/cache/work -mindepth 1 -maxdepth 1 ! -name .omarchy-live-work-dir -exec rm -rf -- {} +; exec "$0"' \
+    bash -c 'find /var/cache -mindepth 1 -maxdepth 1 ! -name .omarchy-live-work-dir ! -name pacman ! -name omarchy-offline-cache -exec rm -rf -- {} +; exec "$0"' \
     "/$BUILD_SCRIPT"
 else
   "${DOCKER[@]}" run "${CONTAINER_PLATFORM_ARGS[@]}" "${DOCKER_ARGS[@]}" "$CONTAINER_IMAGE" /$BUILD_SCRIPT
