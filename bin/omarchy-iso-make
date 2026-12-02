@@ -354,6 +354,17 @@ if [[ -n ${OMARCHY_ISO_WORK_DIR:-} ]]; then
   OMARCHY_ISO_WORK_DIR_MOUNT=(-v "$work_dir:/var/cache")
 fi
 
+# The root image and its recompress temporary are written to /tmp, not
+# /var/cache, so /tmp needs the same redirect or a build fills the Docker
+# filesystem. Defaults to a sibling of the work directory.
+OMARCHY_ISO_TMP_DIR_MOUNT=()
+if [[ -n ${OMARCHY_ISO_WORK_DIR:-} ]]; then
+  tmp_dir=$(realpath -m "${OMARCHY_ISO_TMP_DIR:-${work_dir}-tmp}")
+  mkdir -p "$tmp_dir"
+  chmod 1777 "$tmp_dir"
+  OMARCHY_ISO_TMP_DIR_MOUNT=(-v "$tmp_dir:/tmp")
+fi
+
 # Cap build parallelism so a build does not take the whole machine. The default
 # is half the logical CPUs; override with OMARCHY_BUILD_CPUS.
 OMARCHY_BUILD_CPUS="${OMARCHY_BUILD_CPUS:-$(( $(nproc) / 2 ))}"
@@ -394,6 +405,7 @@ DOCKER_ARGS=(
   -v "$BUILD_ROOT/builder:/builder:ro"
   -v "$BUILD_ROOT/configs:/configs:ro"
   "${OMARCHY_ISO_WORK_DIR_MOUNT[@]}"
+  "${OMARCHY_ISO_TMP_DIR_MOUNT[@]}"
 )
 
 if [[ -n $LOCAL_OMARCHY_PATH ]]; then
@@ -450,11 +462,11 @@ if ! docker version &>/dev/null; then
 fi
 
 if (( ${#OMARCHY_ISO_WORK_DIR_MOUNT[@]} )); then
-  # Clear the persisted build cache as root inside the container before the
-  # build: mkarchiso wants it empty, and its leftovers are root-owned. The
-  # nested package caches are mount points and must survive.
+  # Clear the persisted build cache and /tmp as root inside the container
+  # before the build: mkarchiso wants them empty, and the leftovers are
+  # root-owned. The nested package caches are mount points and must survive.
   "${DOCKER[@]}" run "${CONTAINER_PLATFORM_ARGS[@]}" "${DOCKER_ARGS[@]}" "$CONTAINER_IMAGE" \
-    bash -c 'find /var/cache -mindepth 1 -maxdepth 1 ! -name .omarchy-live-work-dir ! -name pacman ! -name omarchy-offline-cache -exec rm -rf -- {} +; exec "$0"' \
+    bash -c 'find /var/cache -mindepth 1 -maxdepth 1 ! -name .omarchy-live-work-dir ! -name pacman ! -name omarchy-offline-cache -exec rm -rf -- {} +; find /tmp -mindepth 1 -maxdepth 1 -exec rm -rf -- {} +; exec "$0"' \
     "/$BUILD_SCRIPT"
 else
   "${DOCKER[@]}" run "${CONTAINER_PLATFORM_ARGS[@]}" "${DOCKER_ARGS[@]}" "$CONTAINER_IMAGE" /$BUILD_SCRIPT
