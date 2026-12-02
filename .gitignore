@@ -9,3 +9,6 @@ __pycache__/
 test-runs/**
 
 .claude
+
+# Local per-machine overrides (copy .env.example to .env)
+.env
