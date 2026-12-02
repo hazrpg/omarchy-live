@@ -352,12 +352,19 @@ if [[ -n ${OMARCHY_ISO_WORK_DIR:-} ]]; then
   OMARCHY_ISO_WORK_DIR_MOUNT=(-v "$work_dir:/var/cache/work")
 fi
 
+# Cap build parallelism so a build does not take the whole machine. The default
+# is half the logical CPUs; override with OMARCHY_BUILD_CPUS.
+OMARCHY_BUILD_CPUS="${OMARCHY_BUILD_CPUS:-$(( $(nproc) / 2 ))}"
+(( OMARCHY_BUILD_CPUS >= 1 )) || OMARCHY_BUILD_CPUS=1
+
 OMARCHY_ISO_REF="${OMARCHY_ISO_REF:-quattro}"
 OMARCHY_MIRROR="${OMARCHY_MIRROR:-stable}"
 
 DOCKER_ARGS=(
   --rm
   --privileged
+  --cpus "$OMARCHY_BUILD_CPUS"
+  -e "OMARCHY_BUILD_CPUS=$OMARCHY_BUILD_CPUS"
   -e "OMARCHY_ISO_REF=$OMARCHY_ISO_REF"
   -e "OMARCHY_MIRROR=$OMARCHY_MIRROR"
   -e "OMARCHY_OEM_INSTALL=${OMARCHY_OEM_INSTALL:-}"

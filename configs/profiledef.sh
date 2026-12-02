@@ -36,10 +36,12 @@ airootfs_zstd_level=19
 airootfs_image_tool_options=(
   '-comp' 'zstd'
   '-Xcompression-level' "$airootfs_zstd_level"
+  # Keep the build within its CPU budget; mksquashfs otherwise uses every core.
+  '-processors' "${OMARCHY_BUILD_CPUS:-$(nproc)}"
   '-b' '1M'
   '-action' 'uncompressed@subpathname(var/cache/omarchy/mirror/offline)'
 )
-bootstrap_tarball_compression=('zstd' '-c' '-T0' '--auto-threads=logical' '--long' '-19')
+bootstrap_tarball_compression=('zstd' '-c' "-T${OMARCHY_BUILD_CPUS:-0}" '--auto-threads=logical' '--long' '-19')
 file_permissions=(
   ["/etc/shadow"]="0:0:400"
   ["/root"]="0:0:750"
