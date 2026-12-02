@@ -1,8 +1,10 @@
 name: Nightly ISO Build
 
 on:
-  schedule:
-    - cron: "1 0 * * *" # Daily at 00:01 UTC
+  # schedule disabled: this repo is published standalone, not as a GitHub fork,
+  # so the daily cron would build the stock ISO here every night. Uncomment to re-enable.
+  # schedule:
+  #   - cron: "1 0 * * *" # Daily at 00:01 UTC
   workflow_dispatch: # Allow manual triggering
 
 jobs:
