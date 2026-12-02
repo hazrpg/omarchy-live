@@ -3,7 +3,7 @@
 An **unofficial, community-built live edition** of [Omarchy](https://omarchy.org) — boot a full Omarchy desktop (Hyprland + omarchy-shell) from a USB stick, try it on your hardware, install it when you're ready, and optionally keep your changes across reboots.
 
 > [!WARNING]
-> **Not affiliated with or endorsed by Omarchy or Omacom.** "Omarchy" is a pending trademark of the Omarchy project. This project must always identify itself as an **unofficial community project** — see [docs/branding-legal.md](docs/branding-legal.md).
+> **Not affiliated with or endorsed by Omarchy, the Omacom Foundation, or 37signals.** "Omarchy" is a registered trademark of the Omacom Foundation (US Reg. No. 8250209). This project is an **unofficial community project**; see [docs/branding-legal.md](docs/branding-legal.md).
 
 ## Why this exists
 
@@ -70,7 +70,7 @@ Full details in **[PLAN.md](PLAN.md)**.
 
 ```bash
 # Clone the fork
-git clone <this-repo> && cd omarchy-live
+git clone --recurse-submodules <this-repo> && cd omarchy-live
 
 # Ephemeral live ISO (desktop default + installer entry)
 ./bin/omarchy-iso-make --live
@@ -135,6 +135,10 @@ A fork of [`omacom/omarchy-iso`](https://github.com/omacom/omarchy-iso): upstrea
 - [`omacom/omarchy-iso`](https://github.com/omacom/omarchy-iso) — the official ISO build system this project forks.
 - [Arch `archiso`](https://gitlab.archlinux.org/archlinux/archiso) — the live-image tooling everything rests on.
 - Prior art and inspiration: [ArchBang's Omarchy live experiment](https://archbang.org/2026/08/22/omarchy-running-as-a-live-iso/), [`28allday/omarchy-deck-iso`](https://github.com/28allday/omarchy-deck-iso), [`tahayvr/omarchyiso`](https://github.com/tahayvr/omarchyiso), [`stevepresley/omarchy-advanced-iso`](https://github.com/stevepresley/omarchy-advanced-iso).
+
+## Trademark
+
+Omarchy is a registered trademark of the Omacom Foundation (US Reg. No. 8250209, registered 2026-05-12, assigned from 37signals LLC on 2026-10-28). "Omarchy" is used here for identification purposes only and does not imply endorsement by or affiliation with the Omacom Foundation, 37signals LLC, or David Heinemeier Hansson. Omarchy Live is an unofficial, community-built live edition of Omarchy; the official project is <https://omarchy.org>.
 
 ## License
 

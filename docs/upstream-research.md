@@ -73,7 +73,7 @@ That "runs setup in the chroot" line is important: **provisioning outside a boot
 - ArchISO: <https://wiki.archlinux.org/title/Archiso> · profile reference: `/usr/share/doc/archiso/README.profile.rst` · DeepWiki: <https://deepwiki.com/archlinux/archiso>
 - omarchy-iso DeepWiki (build architecture, orchestration, nightly CI): <https://deepwiki.com/omacom-io/omarchy-iso>
 - Omarchy manual (install requirements, manual Arch install path): <https://learn.omacom.io/2/the-omarchy-manual> and <https://omarchy.org/manual>
-- Trademark/brand: <https://omarchy.org/brand/> ("Omarchy is a pending trademark. All rights reserved.") → see `docs/branding-legal.md`.
+- Trademark/brand: <https://omarchy.org/brand/> still says "pending trademark" (stale). USPTO shows `OMARCHY` registered as US Reg. No. 8250209 (2026-05-12), now owned by the Omacom Foundation after an assignment recorded 2026-10-28: <https://tsdr.uspto.gov/statusview/sn99322411>. See `docs/branding-legal.md`.
 
 ## 6. Current upstream status (live notes)
 
