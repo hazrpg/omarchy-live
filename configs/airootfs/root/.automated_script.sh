@@ -34,6 +34,17 @@ if grep -qw 'omarchy.n1x_recovery=1' /proc/cmdline; then
   exit 0
 fi
 
+# Omarchy Live: the Live boot entry goes straight to Try, skipping the greeter.
+# Stock media have no live-mode marker, so this is inert on the installer ISO.
+if [[ -f /usr/share/omarchy-iso/live-mode ]] && grep -qw 'omarchy.live=1' /proc/cmdline; then
+  if omarchy-try; then
+    # The soft reboot is under way; do not fall through to an install.
+    coproc { read -r _; }
+    while true; do wait; done
+  fi
+  echo "Omarchy Live could not start; continuing to the installer." >&2
+fi
+
 # shellcheck disable=SC2155 # kept: under set -e, a split would end the install on a failed read
 export OMARCHY_MIRROR="$(cat /root/omarchy_mirror)"
 if [[ -f /root/omarchy_iso_ref ]]; then

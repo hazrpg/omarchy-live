@@ -317,6 +317,53 @@ mkdir -p "$build_cache_dir/airootfs/usr/share/omarchy-iso"
 echo "$OMARCHY_MIRROR" > "$build_cache_dir/airootfs/root/omarchy_mirror"
 echo "$OMARCHY_ISO_REF" > "$build_cache_dir/airootfs/root/omarchy_iso_ref"
 echo "$OMARCHY_ARCH" > "$build_cache_dir/airootfs/root/omarchy_arch"
+
+# Omarchy Live: a desktop-first medium. The Live entry is the default, skips
+# the greeter, and asks Try to back itself with OMARCHY-PERSIST when present.
+# Stock builds pass OMARCHY_ISO_LIVE=0 and keep upstream's boot config exactly.
+if [[ ${OMARCHY_ISO_LIVE:-0} == 1 ]]; then
+  : > "$build_cache_dir/airootfs/usr/share/omarchy-iso/live-mode"
+  cat >> "$build_cache_dir/profiledef.sh" <<'EOF'
+
+# Omarchy Live branding (unofficial).
+iso_publisher="Omarchy Live (unofficial community project)"
+iso_application="Omarchy Live (unofficial)"
+iso_label="OMARCHY_LIVE_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"
+EOF
+  python3 - "$build_cache_dir/grub/grub.cfg" <<'PY'
+import re, sys
+path = sys.argv[1]
+text = open(path).read()
+text = re.sub(r'^default=archlinux$', 'default=omarchy-live', text, flags=re.M)
+text = re.sub(r'^timeout=0$', 'timeout=5', text, flags=re.M)
+text = text.replace('timeout_style=hidden', 'timeout_style=menu')
+live = '''menuentry "Omarchy Live (unofficial)" --class arch --class gnu-linux --class gnu --class os --id 'omarchy-live' {
+    set gfxpayload=keep
+    linux /%INSTALL_DIR%/boot/%ARCH%/vmlinuz-%LIVE_KERNEL% archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% copytoram=n initramfs_options=size=90% %BOOT_SPLASH_KERNEL_OPTIONS%%KERNEL_OPTIONS% omarchy.live=1 omarchy.persist=auto
+    %LIVE_INITRD%
+}
+
+'''
+text = text.replace('menuentry "Install"', live + 'menuentry "Omarchy Installer"', 1)
+open(path, 'w').write(text)
+PY
+  sed -i 's/^DEFAULT arch64$/DEFAULT omarchy-live/; s/^TIMEOUT 1$/TIMEOUT 50/' "$build_cache_dir/syslinux/archiso_sys.cfg"
+  python3 - "$build_cache_dir/syslinux/archiso_sys-linux.cfg" <<'PY'
+import sys
+path = sys.argv[1]
+text = open(path).read()
+live = '''LABEL omarchy-live
+MENU LABEL Omarchy Live (unofficial)
+LINUX /%INSTALL_DIR%/boot/x86_64/vmlinuz-linux-omarchy
+INITRD /%INSTALL_DIR%/boot/x86_64/initramfs-linux-omarchy.img
+APPEND archisobasedir=%INSTALL_DIR% archisosearchuuid=%ARCHISO_UUID% copytoram=n initramfs_options=size=90% quiet loglevel=3 systemd.show_status=false rd.udev.log_level=3 vt.global_cursor_default=0 disablehooks=plymouth plymouth.enable=0 xe.enable_panel_replay=0 initramfs_async=0 intel_idle.states_off=0x3fc omarchy.live=1 omarchy.persist=auto
+
+'''
+text = text.replace('LABEL arch64', live + 'LABEL arch64', 1)
+open(path, 'w').write(text)
+PY
+fi
+
 if [[ ${OMARCHY_OEM_INSTALL:-} == "1" ]]; then
   touch "$build_cache_dir/airootfs/usr/share/omarchy-iso/oem-install"
 fi

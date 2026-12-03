@@ -19,6 +19,9 @@ sudo -n rm -f "${OMARCHY_TRY_ADOPT:-/run/omarchy-splash-hold/adopt}" 2>/dev/null
 [[ -e $mark ]] && exit 0
 # The shell comes up well after the session starts on a slow machine.
 omarchy-notification-wait 120 || exit 0
-omarchy-notification-send -u critical -g $'\uf04b' "Try Omarchy!" \
-  "Install apps, change themes, anything. When you're sold, reboot and pick install instead." || exit 0
+body="Install apps, change themes, anything. When you're sold, reboot and pick install instead."
+if [[ -f /etc/omarchy-try/persistence ]]; then
+  body="Changes are saved to this USB. Remove the OMARCHY-PERSIST partition to reset."
+fi
+omarchy-notification-send -u critical -g $'\uf04b' "Try Omarchy!" "$body" || exit 0
 mkdir -p "${mark%/*}" && : >"$mark"

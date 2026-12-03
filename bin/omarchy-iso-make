@@ -9,6 +9,7 @@ _omarchy_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 [[ -f "$_omarchy_root/.env" ]] && . "$_omarchy_root/.env"
 
 NO_CACHE=""
+LIVE=""
 LOCAL_OMARCHY_PATH=""
 LOCAL_PKGS_PATH=""
 OMARCHY_ARCH="${OMARCHY_ARCH:-x86_64}"
@@ -111,6 +112,10 @@ while [[ $# -gt 0 ]]; do
     NO_BOOT_OFFER=1
     shift
     ;;
+  --live)
+    LIVE=1
+    shift
+    ;;
   --debug)
     OMARCHY_INSTALL_DEBUG=1
     shift
@@ -163,7 +168,7 @@ while [[ $# -gt 0 ]]; do
     ;;
   *)
     echo "Unknown option: $1"
-    echo "Usage: $0 [--oem [--oem-config FILE] [--oem-script FILE]...] [--preset CODE] [--no-cache] [--keep-pkg-cache] [--no-boot-offer] [--debug] [--fast] [--edge] [--dev|--rc] [--local-source <omarchy-checkout> <pkgs-checkout> [--rehearsal]]"
+    echo "Usage: $0 [--live] [--oem [--oem-config FILE] [--oem-script FILE]...] [--preset CODE] [--no-cache] [--keep-pkg-cache] [--no-boot-offer] [--debug] [--fast] [--edge] [--dev|--rc] [--local-source <omarchy-checkout> <pkgs-checkout> [--rehearsal]]"
     echo "       $0 --arch aarch64|--snapdragon [--fast] [--edge|--rc] [--package-dir DIR] [--dev-ssh <pubkey>] [--local-source <omarchy-checkout> <pkgs-checkout>] [...]"
     exit 1
     ;;
@@ -361,7 +366,9 @@ OMARCHY_ISO_TMP_DIR_MOUNT=()
 if [[ -n ${OMARCHY_ISO_WORK_DIR:-} ]]; then
   tmp_dir=$(realpath -m "${OMARCHY_ISO_TMP_DIR:-${work_dir}-tmp}")
   mkdir -p "$tmp_dir"
-  chmod 1777 "$tmp_dir"
+  # The directory may be root-owned from an earlier container; 1777 is what
+  # matters, and root inside the container can write to it either way.
+  chmod 1777 "$tmp_dir" 2>/dev/null || true
   OMARCHY_ISO_TMP_DIR_MOUNT=(-v "$tmp_dir:/tmp")
 fi
 
@@ -378,6 +385,7 @@ DOCKER_ARGS=(
   --privileged
   --cpus "$OMARCHY_BUILD_CPUS"
   -e "OMARCHY_BUILD_CPUS=$OMARCHY_BUILD_CPUS"
+  -e "OMARCHY_ISO_LIVE=${LIVE:-0}"
   -e "OMARCHY_ISO_REF=$OMARCHY_ISO_REF"
   -e "OMARCHY_MIRROR=$OMARCHY_MIRROR"
   -e "OMARCHY_OEM_INSTALL=${OMARCHY_OEM_INSTALL:-}"
@@ -476,7 +484,7 @@ iso_name=omarchy
 [[ ${OMARCHY_OEM_INSTALL:-} == "1" ]] && iso_name=omarchy-oem
 [[ -n $PRESET ]] && iso_name=$iso_name-$PRESET
 latest_iso=$(\ls -t "$BUILD_RELEASE_PATH"/"$iso_name"-*.iso | head -n1)
-iso_ref="${latest_iso%.*}${SNAPDRAGON:+-snapdragon}${N1X_DEV_SSH_KEY:+-devssh}${OMARCHY_FAST_COMPRESSION:+-fast}-$OMARCHY_ISO_REF.iso"
+iso_ref="${latest_iso%.*}${SNAPDRAGON:+-snapdragon}${N1X_DEV_SSH_KEY:+-devssh}${OMARCHY_FAST_COMPRESSION:+-fast}${LIVE:+-live}-$OMARCHY_ISO_REF.iso"
 mv -f "$latest_iso" "$iso_ref"
 
 if [[ -z "${NO_BOOT_OFFER:-}" ]]; then

@@ -119,14 +119,39 @@ if [[ -n $driver && -f $medium/omarchy-try-$driver.sfs ]]; then
   fi
 fi
 
-# Half of RAM for what the session writes; tmpfs takes pages only as they are
-# used.
-mount_at -t tmpfs -o size=50%,mode=0755 omarchy-try "$run/rw" || fail "could not mount the session's tmpfs"
-mkdir -p "$run/rw/upper" "$run/rw/work"
+# Persist the session's writes on OMARCHY-PERSIST when the Live entry asked
+# for it and the stick carries the partition; otherwise half of RAM.
+persist_device=""
+persist_root=""
+if [[ $(</proc/cmdline) == *omarchy.persist=auto* ]]; then
+  persist_device=$(blkid -L OMARCHY-PERSIST 2>/dev/null || true)
+fi
+if [[ -n $persist_device ]]; then
+  mount_at -t ext4 -o rw "$persist_device" "$run/rw" ||
+    fail "could not mount persistence device $persist_device"
+  medium_dev=$(findmnt -no SOURCE --target /run/archiso/bootmnt 2>/dev/null || true)
+  iso_label=$(blkid -s LABEL -o value "$medium_dev" 2>/dev/null || true)
+  persist_root="$run/rw/persistent_${iso_label:-OMARCHY}/try"
+  echo "Try Omarchy: persistence on $persist_device ($persist_root)"
+else
+  mount_at -t tmpfs -o size=50%,mode=0755 omarchy-try "$run/rw" ||
+    fail "could not mount the session's tmpfs"
+  persist_root="$run/rw"
+fi
+mkdir -p "$persist_root/upper" "$persist_root/work"
 
 mount_at -t overlay omarchy-try \
-  -o "lowerdir=$lower,upperdir=$run/rw/upper,workdir=$run/rw/work,index=off,metacopy=off,redirect_dir=off" \
+  -o "lowerdir=$lower,upperdir=$persist_root/upper,workdir=$persist_root/work,index=off,metacopy=off,redirect_dir=off" \
   "$nextroot" || fail "could not mount the session root"
+
+# The welcome reads this to say whether the session is saved. It lives in the
+# overlay, so it survives on a persistent stick and vanishes with the tmpfs.
+if [[ -n $persist_device ]]; then
+  mkdir -p "$nextroot/etc/omarchy-try"
+  printf '%s\n%s\n' "$persist_device" "$persist_root" > "$nextroot/etc/omarchy-try/persistence"
+else
+  rm -f "$nextroot/etc/omarchy-try/persistence"
+fi
 
 # A kernel the image has no modules for (linux-t2, which a Mac boots) keeps the
 # live system's own.
